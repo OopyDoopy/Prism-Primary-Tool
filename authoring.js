@@ -73,6 +73,12 @@ function setGamut(id){$('authorGamut').value=id;markAuthorCustom();updateAll()}
 function setWhitePreset(id){if(!PRESET_WHITE[id])return;const [k,t]=id==='d65'?[6501.7344,.0031730535]:xyToTempTint(PRESET_WHITE[id]);$('temperature').value=k.toFixed(4);$('tint').value=t.toFixed(10);syncAllNumbers();updateAll()}
 function resetAuthor(){const values={strength:1,basisScale:1,globalReach:1,globalHue:0,rReach:1,rHue:0,gReach:1,gHue:0,bReach:1,bHue:0};for(const [id,val] of Object.entries(values))$(id).value=val;markAuthorCustom();syncAllNumbers();updateAll()}
 function applyAgxLikePrimaries(){resetAuthor();$('authorGamut').value='bt2020';$('extrapolate').checked=false;setWhitePreset('d65');$('whitePreset').value='d65';updateReachLimits();for(const [id,value] of Object.entries({rReach:.67,rHue:2.15,gReach:.72,gHue:-1.25,bReach:.8875,bHue:-5.7}))$(id).value=value;syncAllNumbers();markAuthorCustom();updateAll()}
+function applyLowIntegrationPrimaries(){
+ $('authorGamut').value='bt709';$('extrapolate').checked=false;$('whitePreset').value='d65';
+ updateReachLimits();
+ for(const [id,value] of Object.entries({strength:1,basisScale:1,globalReach:1,globalHue:0,temperature:6501.7344,tint:.0031730535,rReach:.9275,rHue:.65,gReach:.94,gHue:-.65,bReach:.9875,bHue:-.5}))$(id).value=value;
+ syncAllNumbers();markAuthorCustom();updateAll();
+}
 function resetGrade(){const values={saturation:1,highlightSat:1,dechroma:0,anchorIn:.18,anchorOut:.18,contrast:1,deepShadowV2:0,highlightContrast:1,shadowContrast:1,highlights:1,shadows:1};for(const [id,val] of Object.entries(values))$(id).value=val;$('contrastMode').value='pow';syncAllNumbers();updateAll()}
 const recommendedCurve={saturation:1,highlightSat:1,dechroma:0,highlights:1,highlightContrast:1,contrast:1.075,shadowContrast:.56,shadows:.72,deepShadowV2:0,anchorIn:.18,anchorOut:.175};
 function applyRecommendedCurve(){for(const [id,value] of Object.entries(recommendedCurve))$(id).value=value;$('contrastMode').value='pow';syncAllNumbers();updateAll()}
@@ -259,6 +265,7 @@ for(const id of ['toneMapper','acesRgc','shoulderMode','psyTarget','psyFit','psy
 for(const b of document.querySelectorAll('[data-gamut]'))b.addEventListener('click',()=>setGamut(b.dataset.gamut));
 for(const b of document.querySelectorAll('.resetPrimary'))b.addEventListener('click',()=>{const k=b.dataset.p;$(k+'Reach').value=1;$(k+'Hue').value=0;syncAllNumbers();updateAll()});
 $('exampleAgxLike').onclick=applyAgxLikePrimaries;$('resetAuthor').onclick=resetAuthor;$('resetGrade').onclick=resetGrade;
+$('exampleLowIntegration').onclick=applyLowIntegrationPrimaries;
 $('presetAgxLike').onclick=applyAgxLikePreset;$('resetAll').onclick=resetAllTuning;
 $('curveRecommended').onclick=applyRecommendedCurve;
 for(const id of ['exposure','peak','compression','hdrPeakStops','hableWhite','whiteClip'])$(id).addEventListener('input',updateAll);

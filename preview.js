@@ -256,7 +256,6 @@
     float rolloff=prismYHighlightRolloff(c);
     c=vec3(tonalOne(c.r),tonalOne(c.g),tonalOne(c.b));
     c=vec3(shoulderOne(c.r),shoulderOne(c.g),shoulderOne(c.b));
-    // Match RenoDX math::ZeroNaN: clear NaNs per channel after the outset.
     c=prismChromaAfter(c,rolloff);
     if(uPrismGamut==1) c=compressPrismOutput(c);
     vec3 output709=uOutset*c;
