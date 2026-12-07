@@ -186,14 +186,14 @@
     }
     vec3 neutral=yNeutral(recoveredY);
     vec3 origin=uPrismTarget*(uOutset*neutral);
-    if(any(lessThan(origin,vec3(0.0))) || any(greaterThan(origin,vec3(uCurve.x)))) return formation;
+    if(any(lessThan(origin,vec3(0.0)))) return formation;
     vec3 ray=formation-neutral;
     vec3 delta=target-origin;
     float demand=0.0;
     for(int i=0;i<3;i++) {
       if(delta[i]==0.0) continue;
       float room=delta[i]<0.0 ? origin[i] : uCurve.x-origin[i];
-      if(room==0.0) return neutral;
+      if(room<=0.0) return neutral;
       // The cube boundary is the first face hit. Combining pressures with
       // an L8 norm rounds off edges and corners, dulling saturated primaries.
       demand=max(demand,abs(delta[i])/room);
@@ -238,15 +238,15 @@
       }
     }
     // The output compressor needs the uncapped ray; clip modes use a hard cap.
-    if(uPrismGamut==2) {
+    if(amount>1.0 && uPrismGamut==2) {
       vec3 origin=uPrismTarget*(uOutset*neutral), delta=uPrismTarget*(uOutset*direction);
-      if(all(greaterThanEqual(origin,vec3(0.0))) && all(lessThanEqual(origin,vec3(uCurve.x)))) {
+      if(all(greaterThanEqual(origin,vec3(0.0)))) {
         float boundary=1e30;
         for(int i=0;i<3;i++) {
           if(delta[i]<0.0) boundary=min(boundary,origin[i]/-delta[i]);
-          else if(delta[i]>0.0) boundary=min(boundary,(uCurve.x-origin[i])/delta[i]);
+          else if(delta[i]>0.0) boundary=min(boundary,max(uCurve.x-origin[i],0.0)/delta[i]);
         }
-        amount=min(amount,boundary);
+        amount=min(amount,max(1.0,boundary));
       }
     }
     return neutral+direction*amount;
