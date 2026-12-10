@@ -72,7 +72,8 @@ function validConfig(p){for(const m of [p.inset,p.outset])if(m.some(v=>!Number.i
 function setGamut(id){$('authorGamut').value=id;markAuthorCustom();updateAll()}
 function setWhitePreset(id){if(!PRESET_WHITE[id])return;const [k,t]=id==='d65'?[6501.7344,.0031730535]:xyToTempTint(PRESET_WHITE[id]);$('temperature').value=k.toFixed(4);$('tint').value=t.toFixed(10);syncAllNumbers();updateAll()}
 function resetAuthor(){const values={strength:1,basisScale:1,globalReach:1,globalHue:0,rReach:1,rHue:0,gReach:1,gHue:0,bReach:1,bHue:0};for(const [id,val] of Object.entries(values))$(id).value=val;markAuthorCustom();syncAllNumbers();updateAll()}
-function applyAgxLikePrimaries(){resetAuthor();$('authorGamut').value='bt2020';$('extrapolate').checked=false;setWhitePreset('d65');$('whitePreset').value='d65';updateReachLimits();for(const [id,value] of Object.entries({rReach:.67,rHue:2.15,gReach:.72,gHue:-1.25,bReach:.8875,bHue:-5.7}))$(id).value=value;syncAllNumbers();markAuthorCustom();updateAll()}
+function applyAgxLikePrimaries(){resetAuthor();$('authorGamut').value='bt2020';$('extrapolate').checked=false;setWhitePreset('d65');$('whitePreset').value='d65';updateReachLimits();for(const [id,value] of Object.entries({rReach:.9025,rHue:0,gReach:.8475,gHue:-1.9,bReach:.985,bHue:-3.8}))$(id).value=value;syncAllNumbers();markAuthorCustom();updateAll()}
+function applyHighIntegrationPrimaries(){resetAuthor();$('authorGamut').value='bt2020';$('extrapolate').checked=false;setWhitePreset('d65');$('whitePreset').value='d65';updateReachLimits();for(const [id,value] of Object.entries({rReach:.67,rHue:2.15,gReach:.72,gHue:-1.25,bReach:.8875,bHue:-5.7}))$(id).value=value;syncAllNumbers();markAuthorCustom();updateAll()}
 function applyLowIntegrationPrimaries(){
  $('authorGamut').value='bt709';$('extrapolate').checked=false;$('whitePreset').value='d65';
  updateReachLimits();
@@ -96,7 +97,7 @@ function applyAgxLikePreset(){
  resetAllTuning();
  $('toneMapper').value='0';$('shoulderMode').value='1';$('authorGamut').value='bt2020';$('extrapolate').checked=false;
  $('whitePreset').value='d65';$('temperature').value=6501.7344;$('tint').value=.0031730535;$('prismGamut').value='post-bt709';$('contrastMode').value='pow';
- for(const [id,value] of Object.entries({rReach:.67,rHue:2.15,gReach:.72,gHue:-1.25,bReach:.8875,bHue:-5.7,...recommendedCurve,exposure:0,compression:5,whiteClip:100}))$(id).value=value;
+ for(const [id,value] of Object.entries({rReach:.9025,rHue:0,gReach:.8475,gHue:-1.9,bReach:.985,bHue:-3.8,...recommendedCurve,exposure:0,compression:5,whiteClip:100}))$(id).value=value;
  updateReachLimits();syncAllNumbers();
  for(const [slider,number] of [['exposureSlider','exposure'],['compressionSlider','compression'],['whiteClipSlider','whiteClip']])$(slider).value=$(number).value;
  markAuthorCustom();updateAll();
@@ -265,6 +266,7 @@ for(const id of ['toneMapper','acesRgc','shoulderMode','psyTarget','psyFit','psy
 for(const b of document.querySelectorAll('[data-gamut]'))b.addEventListener('click',()=>setGamut(b.dataset.gamut));
 for(const b of document.querySelectorAll('.resetPrimary'))b.addEventListener('click',()=>{const k=b.dataset.p;$(k+'Reach').value=1;$(k+'Hue').value=0;syncAllNumbers();updateAll()});
 $('exampleAgxLike').onclick=applyAgxLikePrimaries;$('resetAuthor').onclick=resetAuthor;$('resetGrade').onclick=resetGrade;
+$('exampleHighIntegration').onclick=applyHighIntegrationPrimaries;
 $('exampleLowIntegration').onclick=applyLowIntegrationPrimaries;
 $('presetAgxLike').onclick=applyAgxLikePreset;$('resetAll').onclick=resetAllTuning;
 $('curveRecommended').onclick=applyRecommendedCurve;

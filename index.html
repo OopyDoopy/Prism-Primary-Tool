@@ -142,7 +142,8 @@ pre{
     <div class="sectionHead"><h2>CIE 1931 xy primary authoring</h2><b id="presetBadge">BT.2020</b></div>
   <h3 style="margin-bottom:7px">Primary presets</h3>
   <div class="headerButtons" style="justify-content:flex-start;margin-bottom:12px">
-    <button id="exampleAgxLike" type="button" title="Prism Default BT.2020 inset and inverse outset">Prism Default</button>
+    <button id="exampleAgxLike" type="button" title="Prism Default BT.2020 inset and inverse outset (good for BT.709-rendered games)">Prism Default</button>
+    <button id="exampleHighIntegration" type="button" title="Prism High Integration BT.2020 inset and inverse outset (ideal for extremely wide colors)">Prism High Integration</button>
     <button id="exampleLowIntegration" type="button" title="Prism Low Integration BT.709 primary inset">Prism Low Integration</button>
     <button id="resetAuthor" type="button" title="Set primary sliders to neutral positions relative to the selected reference gamut.">Set Neutral</button>
   </div>
@@ -163,14 +164,14 @@ pre{
     </div>
     <div class="controlGroup">
       <div class="primaryHead"><div class="primaryName"><span class="swatch r"></span>Red primary</div><button class="resetPrimary" data-p="r">Reset</button></div>
-      <div class="controlRow"><label for="rReach">Reach</label><input id="rReach" type="range" min=".05" max="1" step=".0025" value=".67"><input id="rReachN" type="number" min=".05" max="1" step=".0025" value=".67"></div>
-      <div class="controlRow"><label for="rHue">Hue offset °</label><input id="rHue" type="range" min="-45" max="45" step=".05" value="2.15"><input id="rHueN" type="number" min="-180" max="180" step=".05" value="2.15"></div>
+      <div class="controlRow"><label for="rReach">Reach</label><input id="rReach" type="range" min=".05" max="1" step=".0025" value=".9025"><input id="rReachN" type="number" min=".05" max="1" step=".0025" value=".9025"></div>
+      <div class="controlRow"><label for="rHue">Hue offset °</label><input id="rHue" type="range" min="-45" max="45" step=".05" value="0"><input id="rHueN" type="number" min="-180" max="180" step=".05" value="0"></div>
       <div class="primaryHead"><div class="primaryName"><span class="swatch g"></span>Green primary</div><button class="resetPrimary" data-p="g">Reset</button></div>
-      <div class="controlRow"><label for="gReach">Reach</label><input id="gReach" type="range" min=".05" max="1" step=".0025" value=".72"><input id="gReachN" type="number" min=".05" max="1" step=".0025" value=".72"></div>
-      <div class="controlRow"><label for="gHue">Hue offset °</label><input id="gHue" type="range" min="-45" max="45" step=".05" value="-1.25"><input id="gHueN" type="number" min="-180" max="180" step=".05" value="-1.25"></div>
+      <div class="controlRow"><label for="gReach">Reach</label><input id="gReach" type="range" min=".05" max="1" step=".0025" value=".8475"><input id="gReachN" type="number" min=".05" max="1" step=".0025" value=".8475"></div>
+      <div class="controlRow"><label for="gHue">Hue offset °</label><input id="gHue" type="range" min="-45" max="45" step=".05" value="-1.9"><input id="gHueN" type="number" min="-180" max="180" step=".05" value="-1.9"></div>
       <div class="primaryHead"><div class="primaryName"><span class="swatch b"></span>Blue primary</div><button class="resetPrimary" data-p="b">Reset</button></div>
-      <div class="controlRow"><label for="bReach">Reach</label><input id="bReach" type="range" min=".05" max="1" step=".0025" value=".8875"><input id="bReachN" type="number" min=".05" max="1" step=".0025" value=".8875"></div>
-      <div class="controlRow"><label for="bHue">Hue offset °</label><input id="bHue" type="range" min="-45" max="45" step=".05" value="-5.7"><input id="bHueN" type="number" min="-180" max="180" step=".05" value="-5.7"></div>
+      <div class="controlRow"><label for="bReach">Reach</label><input id="bReach" type="range" min=".05" max="1" step=".0025" value=".985"><input id="bReachN" type="number" min=".05" max="1" step=".0025" value=".985"></div>
+      <div class="controlRow"><label for="bHue">Hue offset °</label><input id="bHue" type="range" min="-45" max="45" step=".05" value="-3.8"><input id="bHueN" type="number" min="-180" max="180" step=".05" value="-3.8"></div>
     </div>
     <div id="solverStatus" role="status" aria-live="polite"></div>
   </div>

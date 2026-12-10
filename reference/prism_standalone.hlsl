@@ -69,7 +69,6 @@ bool IsGamutClipMode(int mode) {
 
 float3 BT709ToCompressionTarget(float3 color, int mode);
 
-// Prism Default primaries: BT.2020, D65, with the authored inset and inverse.
 // Override the complete formation data together when using custom primaries.
 // Linear RGB conversions between BT.709 and each D65 compression target.
 #define BT709_TO_BT709 float3x3(1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f)
@@ -90,16 +89,31 @@ float3 BT709ToCompressionTarget(float3 color, int mode);
   -0.124550f, 1.132900f, -0.008349f, \
   -0.018151f, -0.100579f, 1.118730f)
 
+// Prism Default primaries: good for BT.709-rendered games.
 #define PRISM_DEFAULT_INSET float3x3( \
+  0.579479914f, 0.374371692f, 0.046148397f, \
+  0.080419268f, 0.831769730f, 0.087811001f, \
+  0.036042467f, 0.131647981f, 0.832309538f)
+#define PRISM_DEFAULT_OUTSET float3x3( \
+  1.841297735f, -0.826391411f, -0.014906333f, \
+  -0.172487462f, 1.300086474f, -0.127599012f, \
+  -0.052453185f, -0.169850960f, 1.222304163f)
+// Formation RGB to XYZ, corresponding to the default inset and outset.
+#define PRISM_DEFAULT_INSET_TO_XYZ float3x3( \
+  0.688188637f, 0.093439513f, 0.168827776f, \
+  0.264387373f, 0.741796144f, -0.006183517f, \
+  -0.034824251f, -0.022460100f, 1.146342119f)
+
+// Prism High Integration primaries: ideal for extremely wide colors.
+#define PRISM_HIGH_INTEGRATION_INSET float3x3( \
   0.549737516f, 0.371638297f, 0.078624190f, \
   0.139220197f, 0.719788111f, 0.140991690f, \
   0.089362351f, 0.175562933f, 0.735074705f)
-#define PRISM_DEFAULT_OUTSET float3x3( \
+#define PRISM_HIGH_INTEGRATION_OUTSET float3x3( \
   2.094701286f, -1.077278804f, -0.017422490f, \
   -0.372709243f, 1.649163258f, -0.276454015f, \
   -0.165634190f, -0.262917185f, 1.428551392f)
-// Formation RGB to XYZ, corresponding to the default inset and outset.
-#define PRISM_DEFAULT_INSET_TO_XYZ float3x3( \
+#define PRISM_HIGH_INTEGRATION_INSET_TO_XYZ float3x3( \
   0.700666760f, 0.098003586f, 0.151785581f, \
   0.166907707f, 0.931377814f, -0.098285521f, \
   -0.161373328f, -0.074164267f, 1.324595363f)

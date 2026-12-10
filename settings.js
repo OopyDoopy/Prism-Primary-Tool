@@ -65,6 +65,6 @@
   document.addEventListener('input',event=>{if(event.target.matches('input[id],select[id]'))schedule();});
   document.addEventListener('change',event=>{if(event.target.matches('input[id],select[id]'))schedule();});
   // Presets and group resets update controls programmatically.
-  document.addEventListener('click',event=>{if(event.target.closest('button[data-gamut],button.resetPrimary,#exampleAgxLike,#resetAuthor,#resetGrade,#curveRecommended,#presetAgxLike,#resetAll,button.resetSlider'))schedule();});
+  document.addEventListener('click',event=>{if(event.target.closest('button[data-gamut],button.resetPrimary,#exampleAgxLike,#exampleHighIntegration,#exampleLowIntegration,#resetAuthor,#resetGrade,#curveRecommended,#presetAgxLike,#resetAll,button.resetSlider'))schedule();});
   window.addEventListener('pagehide',()=>{if(timer){clearTimeout(timer);save();}});
 })();
