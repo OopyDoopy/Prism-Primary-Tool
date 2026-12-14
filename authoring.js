@@ -77,7 +77,7 @@ function applyHighIntegrationPrimaries(){resetAuthor();$('authorGamut').value='b
 function applyLowIntegrationPrimaries(){
  $('authorGamut').value='bt709';$('extrapolate').checked=false;$('whitePreset').value='d65';
  updateReachLimits();
- for(const [id,value] of Object.entries({strength:1,basisScale:1,globalReach:1,globalHue:0,temperature:6501.7344,tint:.0031730535,rReach:.9275,rHue:.65,gReach:.94,gHue:-.65,bReach:.9875,bHue:-.5}))$(id).value=value;
+ for(const [id,value] of Object.entries({strength:1,basisScale:1,globalReach:1,globalHue:0,temperature:6501.7344,tint:.0031730535,rReach:.9125,rHue:1.9,gReach:.84,gHue:-2.55,bReach:.9725,bHue:-1.65}))$(id).value=value;
  syncAllNumbers();markAuthorCustom();updateAll();
 }
 function resetGrade(){const values={saturation:1,highlightSat:1,dechroma:0,anchorIn:.18,anchorOut:.18,contrast:1,deepShadowV2:0,highlightContrast:1,shadowContrast:1,highlights:1,shadows:1};for(const [id,val] of Object.entries(values))$(id).value=val;$('contrastMode').value='pow';syncAllNumbers();updateAll()}

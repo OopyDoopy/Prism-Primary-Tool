@@ -1,3 +1,24 @@
+// Copyright (c) 2026 OopyDoopy
+// SPDX-License-Identifier: MIT
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 #ifndef PRISM_STANDALONE_HLSL_
 #define PRISM_STANDALONE_HLSL_
 
@@ -117,6 +138,20 @@ float3 BT709ToCompressionTarget(float3 color, int mode);
   0.700666760f, 0.098003586f, 0.151785581f, \
   0.166907707f, 0.931377814f, -0.098285521f, \
   -0.161373328f, -0.074164267f, 1.324595363f)
+
+// Prism Low Integration primaries: BT.709, D65, with the authored inset and inverse.
+#define PRISM_LOW_INTEGRATION_INSET float3x3( \
+  0.867543565f, 0.121725161f, 0.010731281f, \
+  0.036333326f, 0.900352695f, 0.063313977f, \
+  0.017961372f, 0.064719802f, 0.917318811f)
+#define PRISM_LOW_INTEGRATION_OUTSET float3x3( \
+  1.159292753f, -0.156534887f, -0.002757875f, \
+  -0.045411797f, 1.122345615f, -0.076933818f, \
+  -0.019495344f, -0.076120105f, 1.095615466f)
+#define PRISM_LOW_INTEGRATION_INSET_TO_XYZ float3x3( \
+  0.458324583f, 0.323041452f, 0.169089893f, \
+  0.212626350f, 0.763885721f, 0.023487929f, \
+  -0.001533722f, 0.058397184f, 1.032194306f)
 
 struct Config {
   // Display and tonal reference values.
