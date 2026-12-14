@@ -96,7 +96,7 @@ function resetAllTuning(){
 function applyAgxLikePreset(){
  resetAllTuning();
  $('toneMapper').value='0';$('shoulderMode').value='1';$('authorGamut').value='bt2020';$('extrapolate').checked=false;
- $('whitePreset').value='d65';$('temperature').value=6501.7344;$('tint').value=.0031730535;$('prismGamut').value='post-bt709';$('contrastMode').value='pow';
+ $('whitePreset').value='d65';$('temperature').value=6501.7344;$('tint').value=.0031730535;$('prismGamut').value='output-bt709';$('contrastMode').value='pow';
  for(const [id,value] of Object.entries({rReach:.9025,rHue:0,gReach:.8475,gHue:-1.9,bReach:.985,bHue:-3.8,...recommendedCurve,exposure:0,compression:5,whiteClip:100}))$(id).value=value;
  updateReachLimits();syncAllNumbers();
  for(const [slider,number] of [['exposureSlider','exposure'],['compressionSlider','compression'],['whiteClipSlider','whiteClip']])$(slider).value=$(number).value;

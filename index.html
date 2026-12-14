@@ -182,9 +182,11 @@ pre{
     <div class="sectionHead"><h2>Prism grading controls</h2></div>
     <div class="controlGroup"><h3>Curve presets</h3><div class="headerButtons" style="justify-content:flex-start;margin-top:7px"><button id="curveRecommended" type="button" title="Apply the recommended Prism grade without changing primaries, gamut handling, or the shoulder.">Prism Recommended</button><button id="resetGrade" type="button" title="Set grading sliders to neutral positions without changing the reference gamut or primaries.">Set Neutral</button></div></div>
 
-    <!-- Compress output BT.709 is recommended for SDR; Compress output Display P3 for HDR. -->
-    <div class="selectorRow"><label>Gamut handling<select id="prismGamut"><option value="off">Off</option><option value="output-bt709">Output clip BT.709</option><option value="output-p3">Output clip Display P3</option><option value="output-bt2020">Output clip BT.2020</option><option value="post-bt709" selected>Compress output BT.709</option><option value="post-p3">Compress output Display P3</option><option value="post-bt2020">Compress output BT.2020</option></select></label></div>
+    <!-- Output clip BT.709 is recommended for SDR; Output clip Display P3 for HDR. -->
+    <div class="selectorRow"><label>Gamut handling<select id="prismGamut"><option value="off">Off</option><option value="output-bt709" selected>Output clip BT.709</option><option value="output-p3">Output clip Display P3</option><option value="output-bt2020">Output clip BT.2020</option><option value="post-bt709">Compress output BT.709</option><option value="post-p3">Compress output Display P3</option><option value="post-bt2020">Compress output BT.2020</option></select></label></div>
     <div class="selectorRow" style="margin-top:8px"><label>Contrast function<select id="contrastMode"><option value="anchored">Anchored C∞ tonal grading</option><option value="pow" selected>POW contrast (sign-preserving)</option></select></label></div>
+    <label class="checkRow" style="margin-top:8px" title="Smoothly dampens per-channel tonal expansion toward luminance scaling (f(Y)/Y) in formation space when approaching the target gamut floor."><input id="tonalLumBlend" type="checkbox" checked> Gamut expansion guard</label>
+    <div class="controlRow" style="margin-top:4px"><label for="tonalLumSharpness">Expansion guard sharpness</label><input id="tonalLumSharpness" type="range" min="1" max="32" step="0.5" value="16"><input id="tonalLumSharpnessN" type="number" min="1" max="64" step="0.5" value="16"></div>
     <div class="controlGroup">
       <div class="controlRow"><label for="saturation">Saturation</label><input id="saturation" type="range" min="0" max="2" step="0.0025" value="1"><input id="saturationN" type="number" min="0" max="8" step="0.0025" value="1"></div>
       <div class="controlRow"><label for="highlightSat">Highlight sat.</label><input id="highlightSat" type="range" min="0" max="2" step="0.0025" value="1"><input id="highlightSatN" type="number" min="0" max="8" step="0.0025" value="1"></div>
@@ -311,9 +313,9 @@ pre{
 </section>
 </main>
 
-<script src="authoring.js?v=low-integration-2"></script>
+<script src="authoring.js?v=expansion-guard-1"></script>
 <script src="settings.js?v=high-integration-1"></script>
 <script src="tonemap.generated.js"></script>
-<script src="preview.js?v=gamut-clip-fix-1"></script>
+<script src="preview.js?v=lum-blend-2"></script>
 </body>
 </html>

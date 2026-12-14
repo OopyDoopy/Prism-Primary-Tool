@@ -29,7 +29,7 @@
   uniform mat3 uSrc709, uInset, uOutset;
   uniform vec3 uYWeights, uNeutral;
   uniform float uNeutralInvY;
-  uniform vec4 uGrade0; // saturation, highlight saturation, blowout, unused
+  uniform vec4 uGrade0; // saturation, highlight saturation, blowout, gamut expansion guard
   uniform vec4 uGrade1; // anchor in, anchor out, contrast, flare
   uniform vec4 uGrade2; // highlight contrast, shadow contrast, highlights, shadows
   uniform int uToneMapper;
@@ -145,9 +145,8 @@
     return mix(value,vec3(0.0),isnan(value));
   }
   // Smooth unit limiter adapted from CompressLMSRadial.
-  float gamutSmoothUnitLimit(float demand) {
-    const float sharpness=16.0;
-    const float zeroOffset=1.0-log2(1.0+exp2(sharpness))/sharpness;
+  float gamutSmoothUnitLimit(float demand, float sharpness) {
+    float zeroOffset = -log2(1.0 + exp2(-sharpness)) / sharpness;
     float nearZero=0.0;
     if(!(demand>=1e-3)) {
       float originSlope=1.0/(1.0+exp2(-sharpness));
@@ -163,6 +162,8 @@
     float transition=1.0/(1.0+exp2((1.0-2.0*t)/(t*(1.0-t))));
     return mix(nearZero,mapped,transition);
   }
+  float gamutSmoothUnitLimit(float demand) { return gamutSmoothUnitLimit(demand, 16.0); }
+
   vec3 compressPrismOutput(vec3 formation) {
     vec3 target=uPrismTarget*(uOutset*formation);
     float y=xyzY(formation);
@@ -251,10 +252,29 @@
     }
     return neutral+direction*amount;
   }
+  vec3 applyTonalGrading(vec3 c) {
+    vec3 cRgb = vec3(tonalOne(c.r), tonalOne(c.g), tonalOne(c.b));
+    if (uGrade0.w <= 0.0) return cRgb;
+    float y = xyzY(c);
+    if (y <= 1e-9) return cRgb;
+    vec3 cLum = c * (tonalOne(y) / y);
+    vec3 origin = uPrismTarget * (uOutset * cLum);
+    vec3 delta = uPrismTarget * (uOutset * (cRgb - cLum));
+    float demand = 0.0;
+    for (int i = 0; i < 3; i++) {
+      if (delta[i] < 0.0) {
+        if (origin[i] <= 0.0) return cLum;
+        demand = max(demand, -delta[i] / origin[i]);
+      }
+    }
+    if (demand <= 0.0) return cRgb;
+    float alpha = gamutSmoothUnitLimit(demand, uGrade0.w) / demand;
+    return mix(cLum, cRgb, alpha);
+  }
   vec3 prismMap(vec3 input709) {
     vec3 c=uInset*input709;
     float rolloff=prismYHighlightRolloff(c);
-    c=vec3(tonalOne(c.r),tonalOne(c.g),tonalOne(c.b));
+    c=applyTonalGrading(c);
     c=vec3(shoulderOne(c.r),shoulderOne(c.g),shoulderOne(c.b));
     c=prismChromaAfter(c,rolloff);
     if(uPrismGamut==1) c=compressPrismOutput(c);
@@ -562,7 +582,7 @@
       gl.uniform3fv(u.uYWeights,new Float32Array(weights));
       gl.uniform3fv(u.uNeutral,new Float32Array(neutral));
       gl.uniform1f(u.uNeutralInvY,neutralInv);
-      gl.uniform4f(u.uGrade0,g.saturation,g.highlightSat,g.dechroma,0);
+      gl.uniform4f(u.uGrade0,g.saturation,g.highlightSat,g.dechroma,$('tonalLumBlend').checked?Math.max(1,Number($('tonalLumSharpness').value)||16):0);
       gl.uniform4f(u.uGrade1,g.anchorIn,g.anchorOut,g.contrast,g.flare);
       gl.uniform4f(u.uGrade2,g.highlightContrast,g.shadowContrast,g.highlights,g.shadows);
       gl.uniform3f(u.uCurve,peak,Math.max(1,Number($('compression').value)||1),exp);
@@ -642,6 +662,9 @@
   $('nextEXR').addEventListener('click',()=>stepImage(1));
   $('exrSelect').addEventListener('change',loadEXR);
   $('sourceGamut').addEventListener('input',()=>{updateSourceStatus();window.updatePrismPreview()});
+  $('tonalLumBlend').addEventListener('change',window.updatePrismPreview);
+  $('tonalLumSharpness').addEventListener('input',()=>{const r=$('tonalLumSharpness');$('tonalLumSharpnessN').value=r.value;window.updatePrismPreview()});
+  $('tonalLumSharpnessN').addEventListener('input',()=>{const n=$('tonalLumSharpnessN'),v=Number(n.value);if(Number.isFinite(v)){$('tonalLumSharpness').value=String(Math.max(1,Math.min(32,v)));window.updatePrismPreview()}});
   for (const id of ['gamutWarning','splitPosition','prismGamut']) {
     $(id).addEventListener('input',window.updatePrismPreview);
   }
