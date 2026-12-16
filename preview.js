@@ -681,12 +681,47 @@
   for (const id of ['gamutWarning','splitPosition','prismInputGamut','prismGamut']) {
     $(id).addEventListener('input',window.updatePrismPreview);
   }
-  $('savePreview').addEventListener('click',()=>cnv.toBlob(blob=>{
-    if (!blob) return;
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-    a.download=(imageEntries[Number($('exrSelect').value)]?.name||'prism').split('/').pop().replace(/\.exr$/i,'')+'-prism.png';a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-  },'image/png'));
+  async function encodeHdrPng(pixels, width, height, pitchBytes) {
+    if (typeof CompressionStream !== 'function') throw new Error('HDR PNG export requires CompressionStream support.');
+    const M709To2020 = inv3(srcConversions.bt2020);
+    const m1=2610/16384,m2=2523/4096*128,c1=3424/4096,c2=2413/4096*32,c3=2392/4096*32;
+    const clamp=value=>Number.isNaN(value)?0:Math.max(0,Math.min(10000,value));
+    const pq=nits=>{const p=Math.pow(nits/10000,m1);return Math.pow((c1+c2*p)/(1+c3*p),m2)};
+    const stride=width*6, scanlines=new Uint8Array(height*(stride+1)), raw=new Uint8Array(stride);
+    let maxCLL=0,sum=0;
+    for(let y=0;y<height;y++){
+      const row=(height-1-y)*pitchBytes/4;
+      for(let x=0;x<width;x++){
+        const i=row+x*4, r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+        const n=[clamp((M709To2020[0]*r+M709To2020[1]*g+M709To2020[2]*b)*203),clamp((M709To2020[3]*r+M709To2020[4]*g+M709To2020[5]*b)*203),clamp((M709To2020[6]*r+M709To2020[7]*g+M709To2020[8]*b)*203)];
+        const peak=Math.max(...n);maxCLL=Math.max(maxCLL,peak);sum+=peak;
+        for(let c=0;c<3;c++){const v=Math.round(pq(n[c])*65535),j=x*6+c*2;raw[j]=v>>>8;raw[j+1]=v&255}
+      }
+      const offset=y*(stride+1);scanlines[offset]=1;
+      for(let i=0;i<stride;i++)scanlines[offset+1+i]=(raw[i]-(i>=6?raw[i-6]:0))&255;
+    }
+    const compressed=new Uint8Array(await new Response(new Blob([scanlines]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+    const chunk=(name,data)=>{
+      const out=new Uint8Array(data.length+12), view=new DataView(out.buffer);
+      view.setUint32(0,data.length);for(let i=0;i<4;i++)out[4+i]=name.charCodeAt(i);out.set(data,8);
+      let crc=0xffffffff;for(let i=4;i<8+data.length;i++){crc^=out[i];for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
+      view.setUint32(8+data.length,(crc^0xffffffff)>>>0);return out;
+    };
+    const ihdr=new Uint8Array(13), ihdrView=new DataView(ihdr.buffer);ihdrView.setUint32(0,width);ihdrView.setUint32(4,height);ihdr.set([16,2,0,0,0],8);
+    const clli=new Uint8Array(8), clliView=new DataView(clli.buffer);clliView.setUint32(0,Math.round(maxCLL*10000));clliView.setUint32(4,Math.round(sum/(width*height)*10000));
+    return new Blob([new Uint8Array([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('cICP',new Uint8Array([9,16,0,1])),chunk('cLLi',clli),chunk('IDAT',compressed),chunk('IEND',new Uint8Array())],{type:'image/png'});
+  }
+  $('savePreview').addEventListener('click',async()=>{
+    if (!loaded) return;
+    const base=(imageEntries[Number($('exrSelect').value)]?.name||'prism').split('/').pop().replace(/\.exr$/i,'');
+    const download=(blob,name)=>{if(!blob)return;const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+    if(hdr&&hdr.pixels&&hdr.width===cnv.width&&hdr.height===cnv.height){
+      $('savePreview').disabled=true;
+      try{download(await encodeHdrPng(hdr.pixels,hdr.width,hdr.height,hdr.pitch),base+'-prism-hdr.png')}
+      catch(error){status.textContent=error.message}
+      finally{$('savePreview').disabled=false}
+    }else cnv.toBlob(blob=>download(blob,base+'-prism.png'),'image/png');
+  });
   if ($('outputMode').value==='hdr') selectOutput();
   refresh();
 })();
