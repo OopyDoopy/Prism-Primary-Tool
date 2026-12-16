@@ -21,8 +21,14 @@ small,.muted{color:var(--muted)}
 button,.downloadButton,input[type=number],select{
   background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 8px
 }
+textarea{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px;font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;margin:6px 0;resize:vertical}
+details summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--text);margin-bottom:6px}
+#importMatrixStatus{font-size:12px;color:var(--muted);margin-top:6px}
 button,.downloadButton{cursor:pointer}button:hover,.downloadButton:hover{border-color:#6b7581}
 .downloadButton{font:400 13.3333px Arial,sans-serif;text-decoration:none}
+.slotBtn.active,.huePill.active{background:#263b56;border-color:#739bd0;color:#e1efff}
+.huePills{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 8px}
+.huePill{padding:3px 7px;font-size:11px;border-radius:999px}
 button.active{border-color:#aeb8c3;background:#272c33}
 main{width:100%;padding:16px;display:grid;grid-template-columns:440px minmax(0,1fr);gap:16px}
 .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;min-width:0}
@@ -47,13 +53,10 @@ main{width:100%;padding:16px;display:grid;grid-template-columns:440px minmax(0,1
 .c{background:#4de3d2}.m{background:#ed54bf}.y{background:#f4db4c}
 .swatch{width:10px;height:10px;border-radius:50%;display:inline-block}
 .r{background:#ff6262}.g{background:#62e887}.b{background:#6d8fff}.w{background:#f2f2f2}
-.statusGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px}
-.metric{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #252a30}
-.metric:nth-last-child(-n+2){border-bottom:0}
 .good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
 canvas{display:block;width:100%;height:auto;background:#0b0d10;border:1px solid var(--border);border-radius:7px}
-#ciePlot{aspect-ratio:1000 / 720;max-width:none;width:100%;cursor:grab;touch-action:none}
-#ciePlot.dragging{cursor:grabbing}
+#oklabGamut3D{cursor:grab;touch-action:none}
+#oklabGamut3D.dragging{cursor:grabbing}
 
 .plotLegend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:11px;color:var(--muted)}
 .legendLine{display:inline-flex;align-items:center;gap:6px}.legendLine i{display:inline-block;width:20px;height:2px;background:#ddd}
@@ -76,12 +79,37 @@ pre{
 #imageCanvas,#hdrCanvas{width:100%;height:auto;background:#08090c}
 .previewContent{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px}
 .imageFrame{flex:0 1 auto;width:min(100%,var(--image-width-limit,133vh));min-width:0}
-.previewMeasures{flex:1 1 340px;min-width:min(100%,300px);max-width:560px;display:grid;gap:14px}
-.previewMeasures .statusGrid{grid-template-columns:1fr}
-.previewMeasures .metric:nth-last-child(2){border-bottom:1px solid #252a30}
-.gamutViews{flex:1 0 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.gamutViews .plotLegend{gap:5px 10px}
-.previewCharts{flex:1 1 320px;min-width:min(100%,300px);max-width:480px;display:grid;gap:14px;align-content:start}
+.inspectorWidget{flex:1 1 420px;min-width:min(100%,340px);max-width:640px;display:grid;gap:12px;align-content:start}
+.healthRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gauge,.axisCard{background:#101318;border:1px solid #303640;border-radius:8px;padding:8px;min-width:0}
+.gaugeHead,.axisTop{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;font-size:12px}
+.gaugeTrack{position:relative;height:6px;border-radius:4px;margin:8px 2px;background:linear-gradient(90deg,#b84d53 6.7%,#a47229 6.7% 16.7%,#378561 16.7%)}
+.guardGauge .gaugeTrack{background:linear-gradient(90deg,#378561 15%,#a47229 15% 40%,#b84d53 40%)}
+.gaugePin{position:absolute;top:-3px;height:12px;width:2px;transform:translateX(-50%);background:white;box-shadow:0 0 0 1px #08090c}
+.statusPill{display:inline-block;font-size:11px;padding:2px 7px;border-radius:999px;background:#252a30}
+.statusPill.good{background:#18392c}.statusPill.warn{background:#3f2d19}.statusPill.bad{background:#44252a}
+.axisStrip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.axisCard{display:grid;gap:5px;padding:6px;font-size:11px;font-variant-numeric:tabular-nums}
+.flightChip{height:12px;border-radius:3px;border:1px solid #48515d}
+.miniBar,.driftTrack{position:relative;height:4px;border-radius:3px;background:#343b44}
+.miniBar i,.driftFill{display:block;height:100%;border-radius:3px;background:var(--axis-color)}
+.driftFill{position:absolute}
+.driftTrack::after{content:"";position:absolute;left:50%;top:-1px;bottom:-1px;border-left:1px solid #eef1f4}
+.inspectorTabs{display:flex;flex-wrap:wrap;gap:5px}
+.tabBtn{border-radius:999px;padding:5px 9px;font-size:12px}
+.tabBtn.active{background:#25384e;border-color:#789bc4;color:#fff}
+.tabPanel{display:grid;gap:8px;min-width:0}
+.tabPanel canvas{width:100%;height:auto}
+.tabPanel h3,.tabPanel .sectionHead{margin:0}
+.tabPanel .sectionHead{flex-wrap:wrap}
+#inspector-panel-diagnostics{overflow-x:auto}
+#healthVerdicts{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px}
+.healthCard{display:grid;justify-items:start;gap:6px;padding:10px;border:1px solid #303741;border-radius:8px}
+.crosstalkTable td{background:linear-gradient(90deg,#21414b var(--fill),transparent var(--fill))}
+.crosstalkTable td.negative{background:linear-gradient(90deg,#633149 var(--fill),transparent var(--fill));color:#ffc6dd}
+.inspectorOptions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.inspectorOptions label{display:inline-flex;align-items:center;gap:5px}
+@media(max-width:640px){.axisStrip{grid-template-columns:repeat(3,1fr)}}
 
 .imageControls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin-bottom:12px}
 .imageControls label{display:grid;gap:5px;font-size:11px;color:var(--muted)}
@@ -90,11 +118,10 @@ pre{
 #imageStatus{color:var(--muted);font-size:12px;word-break:break-word;margin:8px 0}
 #hdrStatus:not(.warn):not(.bad),#sourceStatus:not(.warn):not(.bad),#settingsStatus:not(.warn):not(.bad),#solverStatus:not(.warn):not(.bad){display:none}
 @media(max-width:1180px){main{grid-template-columns:1fr}.vizGrid{grid-template-columns:1fr}}
-@media(max-width:900px){.gamutViews{grid-template-columns:1fr}}
 @media(max-width:700px){.controlRow{grid-template-columns:112px 1fr 76px}.curveControls{grid-template-columns:1fr 1fr}}
 
 .tuningControls{align-content:start;max-height:calc(100vh - 105px);overflow-y:auto;scrollbar-gutter:stable}
-.previewStack{align-content:start}.diagnostics{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,480px)) minmax(0,1fr);align-items:start}.compactChart{width:100%;max-width:480px}.matrixPanel{grid-column:1/-1}
+.previewStack{align-content:start}.diagnostics{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,480px)) minmax(0,1fr);align-items:start}.matrixPanel{grid-column:1/-1}
 .controlRow{grid-template-columns:118px minmax(0,1fr) 30px 74px;gap:5px;margin:4px 0}
 .controlRow input[type=number]{width:74px}.resetSlider{padding:2px;width:28px;height:28px;font-size:16px;line-height:1}
 .curveControls{grid-template-columns:1fr 1fr}.curveControl{display:grid;grid-template-columns:minmax(0,1fr) 30px 75px;align-items:center;gap:5px}.curveControl label{grid-column:1/-1;margin:0}.curveControl input[type=number]{width:75px}
@@ -119,12 +146,9 @@ pre{
     <div class="selectorRow" id="acesRgcControl" hidden><label>Reference Gamut Compression (RGC)<select id="acesRgc"><option value="on">On</option><option value="off">Off</option></select></label></div>
     
     <div class="curveControls">
-      <div class="curveControl prismOnly"><label for="shoulderMode">Prism shoulder</label><select id="shoulderMode"><option value="0">C∞ rolloff</option><option value="1" selected>C∞ Reinhard-based</option></select></div>
       <div class="curveControl"><label>Exposure (stops)</label><input id="exposureSlider" type="range" min="-10" max="10" step="0.05" value="0"><input id="exposure" type="number" value="0" step="0.05"></div>
       <div class="curveControl" id="sdrPeakControl" hidden><label>SDR peak (relative to diffuse white)</label><input id="peakSlider" type="range" min="0.1" max="10" step="0.05" value="1"><input id="peak" type="number" value="1" min="0.001" step="0.1"></div>
       <div class="curveControl" id="hdrPeakControl" hidden><label for="hdrPeakStopsSlider" title="Peak target in stops above nominal SDR white">HDR peak (stops above SDR white)</label><input id="hdrPeakStopsSlider" type="range" min="0" max="10" step="0.05" value="2.3"><input id="hdrPeakStops" type="number" value="2.3" min="0" max="10" step="0.05" aria-label="HDR peak stops above SDR white"></div>
-      <div class="curveControl" id="prismCompressionControl"><label>Compression strength ≥ 1</label><input id="compressionSlider" type="range" min="1" max="5" step="0.05" value="1.5"><input id="compression" type="number" value="1.5" min="1" step="0.05"></div>
-      <div class="curveControl prismOnly"><label title="Input to the shoulder after tonal grading">White clip (graded linear)</label><input id="whiteClipSlider" type="range" min="1" max="100" step="1" value="100"><input id="whiteClip" type="number" min="0.001" max="1000000" step="1" value="100"></div>
     </div>
     <div class="controlGroup"><h3>Prism presets</h3><div class="headerButtons" style="justify-content:flex-start;margin-top:7px"><button id="presetAgxLike" type="button">Prism Default</button><button id="resetAll" type="button" title="Set controls to neutral positions relative to the selected reference gamut.">Set Neutral</button></div></div>
   </div>
@@ -140,20 +164,68 @@ pre{
 <div class="controlRow"><label for="psyAnchorOut">Output anchor</label><input id="psyAnchorOut" type="range" min="0.01" max="1" step="0.01" value="0.18"><input id="psyAnchorOutN" type="number" min="0.01" max="1" step="0.01" value="0.18"></div>
 <div class="controlRow"><label for="psyFitPower">Fit power (0 = exact)</label><input id="psyFitPower" type="range" min="0" max="8" step="0.1" value="0"><input id="psyFitPowerN" type="number" min="0" max="8" step="0.1" value="0"></div></div>
   <div class="panel prismOnly">
-    <div class="sectionHead"><h2>CIE 1931 xy primary authoring</h2><b id="presetBadge">BT.2020</b></div>
-  <h3 style="margin-bottom:7px">Primary presets</h3>
+    <div class="sectionHead"><h2>Primary authoring</h2><b id="presetBadge">BT.709</b></div>
+  <h3 style="margin-bottom:7px">Primary profile slots</h3>
   <div class="headerButtons" style="justify-content:flex-start;margin-bottom:12px">
-    <button id="exampleAgxLike" type="button" title="Prism Default BT.2020 inset and inverse outset (good for BT.709-rendered games)">Prism Default</button>
-    <button id="exampleHighIntegration" type="button" title="Prism High Integration BT.2020 inset and inverse outset (ideal for extremely wide colors)">Prism High Integration</button>
-    <button id="exampleLowIntegration" type="button" title="Prism Low Integration BT.709 primary inset">Prism Low Integration</button>
-    <button id="resetAuthor" type="button" title="Set primary sliders to neutral positions relative to the selected reference gamut.">Set Neutral</button>
+    <button id="primarySlot0" type="button" class="slotBtn active" data-slot="0">Slot 1 ●</button>
+    <button id="primarySlot1" type="button" class="slotBtn" data-slot="1">Slot 2 ○</button>
+    <button id="primarySlot2" type="button" class="slotBtn" data-slot="2">Slot 3 ○</button>
+    <button id="clonePrimarySlot" type="button" title="Copy the current slot into the next slot and switch to it.">Clone →</button>
+    <button id="resetAuthor" type="button" title="Reset the active primary slot to neutral.">Set Neutral</button>
   </div>
     <div class="controlGroup">
-      <div class="selectorRow"><label>Reference gamut<select id="authorGamut"><option value="bt709">BT.709</option><option value="p3">DCI-P3 primaries</option><option value="bt2020" selected>BT.2020</option><option value="ap1">ACES AP1</option><option value="lms">Normalized LMS (BT.709 white)</option></select></label>
+      <div class="selectorRow"><label>Authoring mode<select id="authorMode"><option value="flight" selected>Flight-First Oklab</option><option value="uv">CIE 1976 u′v′ Manual</option></select></label></div>
+      <div class="controlRow"><label for="strength">Master strength (geodesic)</label><input id="strength" type="range" min="0" max="2" step=".005" value="1"><input id="strengthN" type="number" min="0" max="2" step=".005" value="1"></div>
+    </div>
+    <div id="flightControls" class="controlGroup">
+      <div class="selectorRow" style="margin-bottom:8px"><label>Authoring gamut<select id="flightGamut"><option value="bt709" selected>BT.709</option><option value="p3">Display P3</option><option value="bt2020">BT.2020</option></select></label></div>
+      <h3>Attenuation target</h3>
+      <small class="muted" style="display:block;margin:2px 0 8px">Sets R/G/B highlight roll-off while keeping current hue flight.</small>
+      <div class="headerButtons" style="justify-content:flex-start;margin-bottom:8px">
+        <button id="attenLow" type="button">Low</button>
+        <button id="attenMedium" type="button">Medium</button>
+        <button id="attenHigh" type="button">High</button>
+      </div>
+      <h3>Global hue flight</h3>
+      <small class="muted" style="display:block;margin:2px 0 8px">Sets R/G/B Oklab hue flight while keeping current attenuation.</small>
+      <div class="headerButtons" style="justify-content:flex-start;margin-bottom:8px">
+        <button id="flightAbneyNeutral" type="button" title="Abney-neutral: keeps perceived Oklab hue constant across R, G, and B as highlights roll off.">Constant hue (0°)</button>
+        <button id="flightFilmic" type="button" title="Balanced default: gently warms reds toward gold, keeps greens natural, and holds blues Abney-neutral.">Filmic (+6° / −2° / 0°)</button>
+        <button id="flightWarmFire" type="button" title="Aggressive red-to-orange/amber highlight roll-off for fire, tungsten lights, and warm grading, with clean blues.">Warm Fire (+14° / −5° / 0°)</button>
+        <button id="flightBluePurple" type="button" title="Adds a classic blue-to-violet/purple highlight shift for content expecting purple-blue skies, magic, or neon.">Blue→Purple (+6° / −2° / +10°)</button>
+        <button id="flightNeon" type="button" title="Stylized HDR look: fiery orange reds, emerald greens, and electric cyan-blue highlights.">Punchy Neon (+12° / +6° / −10°)</button>
+        <button id="flightCoolCinema" type="button" title="Restrained reds with cooler emerald greens and crisp sky-blue highlights.">Cool Cinema (+3° / +4° / −6°)</button>
+      </div>
+      <div class="controlRow"><label for="rAtten">R attenuation %</label><input id="rAtten" type="range" min="0" max="95" step="0.5" value="75"><input id="rAttenN" type="number" aria-label="R attenuation %" min="0" max="95" step="0.5" value="75"></div>
+      <div class="controlRow"><label for="rFlightHue">R hue flight °</label><input id="rFlightHue" type="range" min="-35" max="35" step="0.25" value="6"><input id="rFlightHueN" type="number" aria-label="R hue flight °" min="-35" max="35" step="0.25" value="6"></div>
+      <div class="huePills">
+        <button type="button" class="huePill" data-hue-axis="r" data-hue-val="-6">Pink (−6°)</button>
+        <button type="button" class="huePill" data-hue-axis="r" data-hue-val="0">Neutral (0°)</button>
+        <button type="button" class="huePill" data-hue-axis="r" data-hue-val="8">Gold (+8°)</button>
+        <button type="button" class="huePill" data-hue-axis="r" data-hue-val="16">Amber (+16°)</button>
+      </div>
+      <div class="controlRow"><label for="gAtten">G attenuation %</label><input id="gAtten" type="range" min="0" max="95" step="0.5" value="85"><input id="gAttenN" type="number" aria-label="G attenuation %" min="0" max="95" step="0.5" value="85"></div>
+      <div class="controlRow"><label for="gFlightHue">G hue flight °</label><input id="gFlightHue" type="range" min="-35" max="35" step="0.25" value="-2"><input id="gFlightHueN" type="number" aria-label="G hue flight °" min="-35" max="35" step="0.25" value="-2"></div>
+      <div class="huePills">
+        <button type="button" class="huePill" data-hue-axis="g" data-hue-val="-8">Warm (−8°)</button>
+        <button type="button" class="huePill" data-hue-axis="g" data-hue-val="0">Neutral (0°)</button>
+        <button type="button" class="huePill" data-hue-axis="g" data-hue-val="8">Emerald (+8°)</button>
+      </div>
+      <div class="controlRow"><label for="bAtten">B attenuation %</label><input id="bAtten" type="range" min="0" max="95" step="0.5" value="78"><input id="bAttenN" type="number" aria-label="B attenuation %" min="0" max="95" step="0.5" value="78"></div>
+      <div class="controlRow"><label for="bFlightHue">B hue flight °</label><input id="bFlightHue" type="range" min="-35" max="35" step="0.25" value="0"><input id="bFlightHueN" type="number" aria-label="B hue flight °" min="-35" max="35" step="0.25" value="0"></div>
+      <div class="huePills">
+        <button type="button" class="huePill" data-hue-axis="b" data-hue-val="-14">Cyan (−14°)</button>
+        <button type="button" class="huePill" data-hue-axis="b" data-hue-val="-6">Sky (−6°)</button>
+        <button type="button" class="huePill" data-hue-axis="b" data-hue-val="0">Neutral (0°)</button>
+        <button type="button" class="huePill" data-hue-axis="b" data-hue-val="8">Violet (+8°)</button>
+      </div>
+    </div>
+    <div id="geomControls" hidden>
+    <div class="controlGroup">
+      <div class="selectorRow"><label>Reference gamut<select id="authorGamut"><option value="bt709" selected>BT.709</option><option value="p3">DCI-P3 primaries</option><option value="bt2020">BT.2020</option><option value="ap1">ACES AP1</option><option value="lms">Normalized LMS (BT.709 white)</option></select></label>
       </div>
       <label class="checkRow"><input id="extrapolate" type="checkbox"> Allow primary extrapolation (past the gamut boundary)</label>
       
-      <div class="controlRow"><label for="strength">Master strength</label><input id="strength" type="range" min="0" max="2" step=".005" value="1"><input id="strengthN" type="number" min="0" max="2" step=".005" value="1"></div>
       <div class="controlRow" id="basisScaleRow" title="Scale the inset primaries around white; the outset is their inverse."><label for="basisScale">Inset basis scale</label><input id="basisScale" type="range" min=".05" max="2" step=".005" value="1"><input id="basisScaleN" type="number" min=".05" max="2" step=".005" value="1"></div>
       <div class="controlRow"><label for="globalReach">Global reach</label><input id="globalReach" type="range" min=".05" max="1" step=".0025" value="1"><input id="globalReachN" type="number" min=".05" max="1" step=".0025" value="1"></div>
       <div class="controlRow"><label for="globalHue">Global hue °</label><input id="globalHue" type="range" min="-90" max="90" step=".05" value="0"><input id="globalHueN" type="number" min="-180" max="180" step=".05" value="0"></div>
@@ -165,15 +237,23 @@ pre{
     </div>
     <div class="controlGroup">
       <div class="primaryHead"><div class="primaryName"><span class="swatch r"></span>Red primary</div><button class="resetPrimary" data-p="r">Reset</button></div>
-      <div class="controlRow"><label for="rReach">Reach</label><input id="rReach" type="range" min=".05" max="1" step=".0025" value=".9025"><input id="rReachN" type="number" min=".05" max="1" step=".0025" value=".9025"></div>
-      <div class="controlRow"><label for="rHue">Hue offset °</label><input id="rHue" type="range" min="-45" max="45" step=".05" value="0"><input id="rHueN" type="number" min="-180" max="180" step=".05" value="0"></div>
+      <div class="controlRow"><label for="rReach">Reach</label><input id="rReach" type="range" min=".05" max="1" step="any" value="1"><input id="rReachN" type="number" min=".05" max="1" step="any" value="1"></div>
+      <div class="controlRow"><label for="rHue">Hue offset °</label><input id="rHue" type="range" min="-45" max="45" step="any" value="0"><input id="rHueN" type="number" min="-180" max="180" step="any" value="0"></div>
       <div class="primaryHead"><div class="primaryName"><span class="swatch g"></span>Green primary</div><button class="resetPrimary" data-p="g">Reset</button></div>
-      <div class="controlRow"><label for="gReach">Reach</label><input id="gReach" type="range" min=".05" max="1" step=".0025" value=".8475"><input id="gReachN" type="number" min=".05" max="1" step=".0025" value=".8475"></div>
-      <div class="controlRow"><label for="gHue">Hue offset °</label><input id="gHue" type="range" min="-45" max="45" step=".05" value="-1.9"><input id="gHueN" type="number" min="-180" max="180" step=".05" value="-1.9"></div>
+      <div class="controlRow"><label for="gReach">Reach</label><input id="gReach" type="range" min=".05" max="1" step="any" value="1"><input id="gReachN" type="number" min=".05" max="1" step="any" value="1"></div>
+      <div class="controlRow"><label for="gHue">Hue offset °</label><input id="gHue" type="range" min="-45" max="45" step="any" value="0"><input id="gHueN" type="number" min="-180" max="180" step="any" value="0"></div>
       <div class="primaryHead"><div class="primaryName"><span class="swatch b"></span>Blue primary</div><button class="resetPrimary" data-p="b">Reset</button></div>
-      <div class="controlRow"><label for="bReach">Reach</label><input id="bReach" type="range" min=".05" max="1" step=".0025" value=".985"><input id="bReachN" type="number" min=".05" max="1" step=".0025" value=".985"></div>
-      <div class="controlRow"><label for="bHue">Hue offset °</label><input id="bHue" type="range" min="-45" max="45" step=".05" value="-3.8"><input id="bHueN" type="number" min="-180" max="180" step=".05" value="-3.8"></div>
+      <div class="controlRow"><label for="bReach">Reach</label><input id="bReach" type="range" min=".05" max="1" step="any" value="1"><input id="bReachN" type="number" min=".05" max="1" step="any" value="1"></div>
+      <div class="controlRow"><label for="bHue">Hue offset °</label><input id="bHue" type="range" min="-45" max="45" step="any" value="0"><input id="bHueN" type="number" min="-180" max="180" step="any" value="0"></div>
     </div>
+    </div>
+    <details class="controlGroup">
+      <summary>Import 3×3 inset matrix</summary>
+      <label for="importMatrixText">Row-major matrix entries</label>
+      <textarea id="importMatrixText" rows="3" spellcheck="false"></textarea>
+      <div class="headerButtons"><button id="applyImportMatrix" type="button">Apply matrix</button><button id="clearImportMatrix" type="button">Clear matrix</button></div>
+      <div id="importMatrixStatus" role="status"></div>
+    </details>
     <div id="solverStatus" role="status" aria-live="polite"></div>
   </div>
 
@@ -181,14 +261,17 @@ pre{
 
   <div class="panel prismOnly">
     <div class="sectionHead"><h2>Prism grading controls</h2></div>
+    <div class="controlGroup"><h3>Shoulder</h3>
+      <div class="selectorRow"><label>Prism shoulder<select id="shoulderMode"><option value="0">C∞ rolloff</option><option value="1" selected>C∞ Reinhard-based</option></select></label></div>
+      <div class="controlRow" id="prismCompressionControl"><label for="compressionSlider">Compression strength ≥ 1</label><input id="compressionSlider" type="range" min="1" max="5" step="0.05" value="1.5"><input id="compression" type="number" aria-label="Compression strength" value="1.5" min="1" step="0.05"></div>
+      <div class="controlRow"><label for="whiteClipSlider" title="Input to the shoulder after tonal grading">White clip</label><input id="whiteClipSlider" type="range" min="1" max="100" step="1" value="100"><input id="whiteClip" type="number" aria-label="White clip" min="0.001" max="1000000" step="1" value="100"></div>
+    </div>
     <div class="controlGroup"><h3>Curve presets</h3><div class="headerButtons" style="justify-content:flex-start;margin-top:7px"><button id="curveRecommended" type="button" title="Apply the recommended Prism grade without changing primaries, gamut handling, or the shoulder.">Prism Recommended</button><button id="resetGrade" type="button" title="Set grading sliders to neutral positions without changing the reference gamut or primaries.">Set Neutral</button></div></div>
 
-    <!-- Output clip BT.709 is recommended for SDR; Output clip Display P3 for HDR. -->
     <div class="selectorRow" style="margin-bottom:8px"><label>Input gamut conditioning<select id="prismInputGamut"><option value="off">Off</option><option value="cie">CIE 1931 locus</option><option value="bt709" selected>BT.709</option><option value="p3">Display P3</option><option value="bt2020">BT.2020</option></select></label></div>
-    <div class="selectorRow"><label>Gamut handling<select id="prismGamut"><option value="off">Off</option><option value="output-bt709" selected>Output clip BT.709</option><option value="output-p3">Output clip Display P3</option><option value="output-bt2020">Output clip BT.2020</option><option value="post-bt709">Compress output BT.709</option><option value="post-p3">Compress output Display P3</option><option value="post-bt2020">Compress output BT.2020</option></select></label></div>
+    <div class="selectorRow"><label>Output gamut target<select id="prismGamut"><option value="off">Off</option><option value="bt709" selected>BT.709</option><option value="p3">Display P3</option><option value="bt2020">BT.2020</option></select></label></div>
     <div class="selectorRow" style="margin-top:8px"><label>Contrast function<select id="contrastMode"><option value="anchored">Anchored C∞ tonal grading</option><option value="pow" selected>POW contrast (sign-preserving)</option></select></label></div>
     <label class="checkRow" style="margin-top:8px" title="Smoothly dampens per-channel tonal expansion toward luminance scaling (f(Y)/Y) in formation space when approaching the target gamut floor."><input id="tonalLumBlend" type="checkbox" checked> Gamut expansion guard</label>
-    <div class="controlRow" style="margin-top:4px"><label for="tonalLumSharpness">Expansion guard sharpness</label><input id="tonalLumSharpness" type="range" min="1" max="32" step="0.5" value="16"><input id="tonalLumSharpnessN" type="number" min="1" max="64" step="0.5" value="16"></div>
     <div class="controlGroup">
       <div class="controlRow"><label for="saturation">Saturation</label><input id="saturation" type="range" min="0" max="2" step="0.0025" value="1"><input id="saturationN" type="number" min="0" max="8" step="0.0025" value="1"></div>
       <div class="controlRow"><label for="highlightSat">Highlight sat.</label><input id="highlightSat" type="range" min="0" max="2" step="0.0025" value="1"><input id="highlightSatN" type="number" min="0" max="8" step="0.0025" value="1"></div>
@@ -250,50 +333,66 @@ pre{
     <canvas id="imageCanvas" width="960" height="540" aria-label="Prism tonemapped EXR image"></canvas>
     <canvas id="hdrCanvas" width="960" height="540" aria-label="HDR Prism EXR image" hidden></canvas>
       </div>
-      <aside class="previewMeasures prismOnly" aria-label="Primary measurements">
-  <div class="panel"><h2>Primary geometry diagnostics</h2><div id="diagnostics" class="statusGrid"></div>
-    <table class="xyTable" style="margin-top:12px"><thead><tr><th>Primary</th><th>Inset x</th><th>Inset y</th></tr></thead><tbody id="primaryTable"></tbody></table>
-    <table class="xyTable" style="margin-top:12px"><thead><tr><th>Axis</th><th>x</th><th>y</th><th>Y</th></tr></thead><tbody id="axisTable"></tbody></table>
-  </div>
-      </aside>
-      <section class="gamutViews prismOnly" aria-label="Gamut views" style="order:1">
-    <div class="panel"><h2>CIE 1931 xy chromaticity</h2>
-    <canvas id="cieXYPlot" width="800" height="800" aria-label="CIE xy diagram comparing authored and reference primary triangles and white points"></canvas>
-    <div class="plotLegend"><span class="legendLine"><i></i>Authored gamut</span><span class="legendLine"><i class="dash"></i>Reference gamut</span></div>
-  </div>
-  <div class="panel"><h2>3D RGB gamut lattice</h2>
-    <canvas id="gamutLattice" width="800" height="680" tabindex="0" style="touch-action:none;cursor:grab" aria-label="Interactive authored RGB lattice inside the reference RGB cube"></canvas>
-    <div class="plotLegend"><span class="legendLine"><i></i>Authored gamut</span><span class="legendLine"><i class="dash"></i>Reference RGB cube</span></div>
-    <small>Drag or use arrow keys to rotate · scroll to zoom · double-click or press Home to reset.</small>
-  </div>
-  <div class="panel"><h2>3D BT.709 tone-mapped cube</h2>
-    <canvas id="bt709Lattice" width="800" height="680" tabindex="0" style="touch-action:none;cursor:grab" aria-label="Interactive BT.709 RGB cube deformed by Prism grading and tone mapping"></canvas>
-    <div class="plotLegend"><span class="legendLine"><i></i>Tone-mapped BT.709 cube (&#947; 2.2)</span><span class="legendLine"><i class="dash"></i>BT.709 [0, peak] (&#947; 2.2)</span></div>
-    <small>Drag or use arrow keys to rotate &#183; scroll to zoom &#183; double-click or press Home to reset.</small>
-  </div>
-  <div class="panel"><h2>CIE xyY gamut and six-axis flights</h2>
-    <canvas id="ciePlot" width="1000" height="720" aria-label="Interactive CIE xyY gamut volume with RGB and secondary axis flights"></canvas>
-    <div class="plotLegend"><span class="legendLine"><i></i>Authored gamut volume</span><span class="legendLine"><i class="dash"></i>Reference gamut</span><span class="legendLine"><i class="dot" style="background:#ff6262"></i>Red</span><span class="legendLine"><i class="dot" style="background:#62e887"></i>Green</span><span class="legendLine"><i class="dot" style="background:#6d8fff"></i>Blue</span><span class="legendLine"><i class="dot" style="background:#f4db4c"></i>Yellow</span><span class="legendLine"><i class="dot" style="background:#4de3d2"></i>Cyan</span><span class="legendLine"><i class="dot" style="background:#ed54bf"></i>Magenta</span></div>
-    <small>Drag to rotate · scroll to zoom · double-click to reset. Vertical axis is luminance Y.</small>
-  </div>
-      </section>
-      <aside class="previewCharts prismOnly" aria-label="Response charts">
-  <div class="panel compactChart">
-    <h2>Prism Y purity / blowout response</h2>
-    <canvas id="purityPlot" width="1100" height="500"></canvas>
-    <div class="plotLegend">
-      <span class="legendLine"><i class="gold"></i>Purity scale (sat × highlight sat)</span>
-      <span class="legendLine"><i class="green"></i>Blowout availability</span>
-      <span class="legendLine"><i class="blue"></i>Total chroma scale</span>
-    </div>
-  </div>
-
-  <div class="panel compactChart">
-    <h2>Tonal grading + shoulder</h2>
-    <canvas id="curve" width="1100" height="500" aria-label="Per-channel tonal grading and shoulder curve"></canvas>
-    <div class="plotLegend"><span class="legendLine"><i></i>Exposure + grading + shoulder</span><span class="legendLine"><i class="gold"></i>Exposure + shoulder</span><span class="legendLine"><i class="dash"></i>Identity</span></div>
-  </div>
-
+      <aside id="prismInspector" class="panel prismOnly inspectorWidget" aria-label="Prism visual inspector">
+        <div class="healthRow">
+          <div class="gauge toeGauge">
+            <div class="gaugeHead"><b>Toe safety</b><span id="toeGaugeVal"></span></div>
+            <div class="gaugeTrack" aria-hidden="true"><span class="gaugePin" id="toeGaugePin"></span></div>
+            <span class="statusPill" id="toeGaugePill"></span>
+          </div>
+          <div class="gauge guardGauge" title="Peak Gamut Expansion Guard damping on 80%-purity saturated interior colors under the active grading curve.">
+            <div class="gaugeHead"><b>Guard load</b><span id="guardGaugeVal"></span></div>
+            <div class="gaugeTrack" aria-hidden="true"><span class="gaugePin" id="guardGaugePin"></span></div>
+            <span class="statusPill" id="guardGaugePill"></span>
+          </div>
+        </div>
+        <div id="axisStrip" class="axisStrip" aria-label="Six-axis flight summary"></div>
+        <div class="inspectorTabs" role="tablist" aria-label="Inspector views">
+          <button type="button" id="inspector-tab-oklab" class="tabBtn active" role="tab" data-tab="oklab" aria-controls="inspector-panel-oklab" aria-selected="true" tabindex="0">Oklab Flights</button>
+          <button type="button" id="inspector-tab-gamut3d" class="tabBtn" role="tab" data-tab="gamut3d" aria-controls="inspector-panel-gamut3d" aria-selected="false" tabindex="-1">3D Gamut</button>
+          <button type="button" id="inspector-tab-sweep" class="tabBtn" role="tab" data-tab="sweep" aria-controls="inspector-panel-sweep" aria-selected="false" tabindex="-1">Sweep X-Ray</button>
+          <button type="button" id="inspector-tab-tone" class="tabBtn" role="tab" data-tab="tone" aria-controls="inspector-panel-tone" aria-selected="false" tabindex="-1">Tone &amp; Purity</button>
+          <button type="button" id="inspector-tab-diagnostics" class="tabBtn" role="tab" data-tab="diagnostics" aria-controls="inspector-panel-diagnostics" aria-selected="false" tabindex="-1">Diagnostics</button>
+        </div>
+        <section id="inspector-panel-oklab" class="tabPanel" role="tabpanel" aria-labelledby="inspector-tab-oklab" data-tab-panel="oklab">
+          <canvas id="oklabFlightPlot" width="800" height="800" aria-label="Oklab exposure sweeps from minus 2 to plus 8 EV"></canvas>
+          <small>Dashed rays show input hue. Dots mark −2, 0, +2, +4, +6 and +8 EV. Large dots show signed hue drift at +4 EV.</small>
+        </section>
+        <section id="inspector-panel-gamut3d" class="tabPanel" role="tabpanel" aria-labelledby="inspector-tab-gamut3d" data-tab-panel="gamut3d" hidden>
+          <div class="inspectorOptions">
+            <label><input type="checkbox" id="gamut3dRef" checked> BT.709 boundary</label>
+            <label><input type="checkbox" id="gamut3dMid"> 50% purity shell</label>
+          </div>
+          <canvas id="oklabGamut3D" width="800" height="680" tabindex="0" aria-label="Oklab gamut. Drag or use arrows to orbit, scroll to zoom, and double-click or press Home to reset."></canvas>
+          <small class="muted">Vertical axis is Oklab L; horizontal plane is (a, b). Drag to orbit · scroll to zoom · double-click or Home to reset.</small>
+        </section>
+        <section id="inspector-panel-sweep" class="tabPanel" role="tabpanel" aria-labelledby="inspector-tab-sweep" data-tab-panel="sweep" hidden>
+          <div class="inspectorOptions">
+            <label for="sweepMode">Sweep view</label>
+            <select id="sweepMode"><option value="rendered">Rendered Sweep</option><option value="hue">Hue Drift Δh Map</option><option value="guard">Guard &amp; Clip Map</option></select>
+          </div>
+          <canvas id="sweepXrayPlot" width="800" height="520" aria-label="BT.709 hue and exposure sweep from −4 to +8 EV"></canvas>
+        </section>
+        <section id="inspector-panel-tone" class="tabPanel" role="tabpanel" aria-labelledby="inspector-tab-tone" data-tab-panel="tone" hidden>
+          <h3>Tonal grading + shoulder</h3>
+          <canvas id="curve" width="1100" height="500" aria-label="Per-channel tonal grading and shoulder curve"></canvas>
+          <div class="plotLegend"><span class="legendLine"><i></i>Exposure + grading + shoulder</span><span class="legendLine"><i class="gold"></i>Exposure + shoulder</span><span class="legendLine"><i class="dash"></i>Identity</span></div>
+          <h3>Prism Y purity / blowout response</h3>
+          <canvas id="purityPlot" width="1100" height="500"></canvas>
+          <div class="plotLegend">
+            <span class="legendLine"><i class="gold"></i>Purity scale (sat × highlight sat)</span>
+            <span class="legendLine"><i class="green"></i>Blowout availability</span>
+            <span class="legendLine"><i class="blue"></i>Total chroma scale</span>
+          </div>
+        </section>
+        <section id="inspector-panel-diagnostics" class="tabPanel" role="tabpanel" aria-labelledby="inspector-tab-diagnostics" data-tab-panel="diagnostics" hidden>
+          <h3>Pipeline health</h3>
+          <div id="healthVerdicts"></div>
+          <h3>Inset channel crosstalk</h3>
+          <table class="xyTable crosstalkTable"><thead><tr><th scope="col">Working channel</th><th scope="col">R<sub>in</sub></th><th scope="col">G<sub>in</sub></th><th scope="col">B<sub>in</sub></th></tr></thead><tbody id="crosstalkGrid"></tbody></table>
+          <h3>Axis response</h3>
+          <table class="xyTable"><thead><tr><th scope="col">Axis</th><th scope="col">Toe Floor</th><th scope="col">Guard Peak (80%)</th><th scope="col">Atten (+4 EV)</th><th scope="col">Hue Δh (+4 EV)</th></tr></thead><tbody id="axisDiagTable"></tbody></table>
+        </section>
       </aside>
     </div>
     <div id="hdrStatus" role="status" aria-live="polite"></div>
@@ -311,8 +410,8 @@ pre{
       <h2>Prism matrices / HLSL</h2>
       <div class="headerButtons">
         <button id="copyHlsl">Copy HLSL</button>
-        <a class="downloadButton" href="reference/prism.hlsl" download>Download RenoDX HLSL</a>
-        <a class="downloadButton" href="reference/prism_standalone.hlsl" download>Download standalone HLSL</a>
+        <button id="downloadRenoHlsl" type="button" class="downloadButton">Download RenoDX HLSL</button>
+        <button id="downloadStandaloneHlsl" type="button" class="downloadButton">Download standalone HLSL</button>
       </div>
     </div>
     <pre id="matrixText"></pre>
@@ -320,9 +419,9 @@ pre{
 </section>
 </main>
 
-<script src="authoring.js?v=post-shoulder-guard-2"></script>
-<script src="settings.js?v=high-integration-1"></script>
+<script src="authoring.js?v=overhaul-13"></script>
+<script src="settings.js?v=overhaul-12"></script>
 <script src="tonemap.generated.js"></script>
-<script src="preview.js?v=post-shoulder-guard-2"></script>
+<script src="preview.js?v=overhaul-12"></script>
 </body>
 </html>

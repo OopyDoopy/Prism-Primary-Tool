@@ -165,47 +165,6 @@
     float transition=1.0/(1.0+exp2((1.0-2.0*t)/(t*(1.0-t))));
     return mix(nearZero,mapped,transition);
   }
-  float gamutSmoothUnitLimit(float demand) { return gamutSmoothUnitLimit(demand, 16.0); }
-
-  vec3 compressPrismOutput(vec3 formation) {
-    vec3 target=uPrismTarget*(uOutset*formation);
-    float y=xyzY(formation);
-    // Use the target's existing clip point as a luminance reference, not as
-    // the output color. Ease into recovery when signed RGB cancels Y.
-    vec3 visible=clamp(target,0.0,uCurve.x);
-    float visibleY=max(xyzY(uInset*(uTargetTo709*visible)),0.0);
-    // Magic numbers for saturated-color recovery (not a color-space standard):
-    // 0.85 sets the recovery floor to 85% of the clipped target's XYZ Y,
-    // not 85% of display peak. It replaced the darker 50% floor.
-    // 0.15 sets the smooth join's half-width, also relative to visibleY.
-    // It controls how gradually recovery kicks in and need not sum to 1
-    // with the floor fraction.
-    float floorY=0.85*visibleY;
-    float width=0.15*visibleY;
-    float recoveredY=max(y,floorY);
-    if(width>0.0) {
-      // Quadratic smooth max: joins both branches with matching slopes.
-      float overlap=max(width-abs(y-floorY),0.0)/width;
-      recoveredY+=0.25*width*overlap*overlap;
-    }
-    vec3 neutral=yNeutral(recoveredY);
-    vec3 origin=uPrismTarget*(uOutset*neutral);
-    if(any(lessThan(origin,vec3(0.0)))) return formation;
-    vec3 ray=formation-neutral;
-    vec3 delta=target-origin;
-    float demand=0.0;
-    for(int i=0;i<3;i++) {
-      if(delta[i]==0.0) continue;
-      float room=delta[i]<0.0 ? origin[i] : uCurve.x-origin[i];
-      if(room<=0.0) return neutral;
-      // The cube boundary is the first face hit. Combining pressures with
-      // an L8 norm rounds off edges and corners, dulling saturated primaries.
-      demand=max(demand,abs(delta[i])/room);
-    }
-    if(demand==0.0) return formation;
-    float scale=gamutSmoothUnitLimit(demand)/demand;
-    return scale==1.0 ? formation : neutral+ray*scale;
-  }
   float prismYHighlightRolloff(vec3 c) {
     float luminance=max(xyzY(c),0.0);
     float anchorY=max(xyzY(vec3(uGrade1.x)),E);
@@ -241,8 +200,7 @@
         amount=1.0+(headroom>0.0 ? headroom*increase/length(vec2(increase,headroom)) : 0.0);
       }
     }
-    // The output compressor needs the uncapped ray; clip modes use a hard cap.
-    if(amount>1.0 && uPrismGamut==2) {
+    if(amount>1.0 && uPrismGamut!=0) {
       vec3 origin=uPrismTarget*(uOutset*neutral), delta=uPrismTarget*(uOutset*direction);
       if(all(greaterThanEqual(origin,vec3(0.0)))) {
         float boundary=1e30;
@@ -331,14 +289,14 @@
     float rolloff=prismYHighlightRolloff(c);
     c=applyTonalAndShoulder(c);
     c=prismChromaAfter(c,rolloff);
-    if(uPrismGamut==1) c=compressPrismOutput(c);
     vec3 output709=uOutset*c;
-    if(uPrismGamut>=1) {
+    if(uPrismGamut==0) return zeroNaN(output709);
+    if(uPrismGamut!=0) {
       float peak=max(uCurve.x,0.000001);
       vec3 target=uPrismTarget*output709;
       output709=uTargetTo709*clamp(target,0.0,peak);
     }
-    return zeroNaN(output709);
+    return output709;
   }
   ${PSYCHO35_GLSL}
   vec3 tetraLut(vec3 coord) {
@@ -636,7 +594,7 @@
       gl.uniform3fv(u.uYWeights,new Float32Array(weights));
       gl.uniform3fv(u.uNeutral,new Float32Array(neutral));
       gl.uniform1f(u.uNeutralInvY,neutralInv);
-      gl.uniform4f(u.uGrade0,g.saturation,g.highlightSat,g.dechroma,$('tonalLumBlend').checked?Math.max(1,Number($('tonalLumSharpness').value)||16):0);
+      gl.uniform4f(u.uGrade0,g.saturation,g.highlightSat,g.dechroma,$('tonalLumBlend').checked?16:0);
       gl.uniform4f(u.uGrade1,g.anchorIn,g.anchorOut,g.contrast,g.flare);
       gl.uniform4f(u.uGrade2,g.highlightContrast,g.shadowContrast,g.highlights,g.shadows);
       gl.uniform3f(u.uCurve,peak,Math.max(1,Number($('compression').value)||1),exp);
@@ -645,10 +603,9 @@
       gl.uniformMatrix3fv(u.uInputTarget,false,mat(inputGamut==='off'||inputGamut==='cie'?I3:inv3(srcConversions[inputGamut])));
       gl.uniformMatrix3fv(u.uInputTargetTo709,false,mat(inputGamut==='off'||inputGamut==='cie'?I3:srcConversions[inputGamut]));
       const prismGamut=$('prismGamut').value;
-      const parts=prismGamut.split('-'),prefix=parts.length>1?parts[0]:'',gamutTarget=parts.length>1?parts[1]:prismGamut;
-      gl.uniform1i(u.uPrismGamut,prismGamut==='off'?0:prefix==='output'?2:1);
-      gl.uniformMatrix3fv(u.uPrismTarget,false,mat(gamutTarget==='off'?I3:inv3(srcConversions[gamutTarget])));
-      gl.uniformMatrix3fv(u.uTargetTo709,false,mat(gamutTarget==='off'?I3:srcConversions[gamutTarget]));
+      gl.uniform1i(u.uPrismGamut,prismGamut==='off'?0:1);
+      gl.uniformMatrix3fv(u.uPrismTarget,false,mat(prismGamut==='off'?I3:inv3(srcConversions[prismGamut])));
+      gl.uniformMatrix3fv(u.uTargetTo709,false,mat(prismGamut==='off'?I3:srcConversions[prismGamut]));
       const warningGamut=$('gamutWarning').value;
       gl.uniform1i(u.uGamutWarning,warningGamut==='off'?0:1);
       gl.uniformMatrix3fv(u.uGamutMatrix,false,mat(warningGamut==='off'?I3:inv3(srcConversions[warningGamut])));
@@ -721,8 +678,6 @@
   $('exrSelect').addEventListener('change',loadEXR);
   $('sourceGamut').addEventListener('input',()=>{updateSourceStatus();window.updatePrismPreview()});
   $('tonalLumBlend').addEventListener('change',window.updatePrismPreview);
-  $('tonalLumSharpness').addEventListener('input',()=>{const r=$('tonalLumSharpness');$('tonalLumSharpnessN').value=r.value;window.updatePrismPreview()});
-  $('tonalLumSharpnessN').addEventListener('input',()=>{const n=$('tonalLumSharpnessN'),v=Number(n.value);if(Number.isFinite(v)){$('tonalLumSharpness').value=String(Math.max(1,Math.min(32,v)));window.updatePrismPreview()}});
   for (const id of ['gamutWarning','splitPosition','prismInputGamut','prismGamut']) {
     $(id).addEventListener('input',window.updatePrismPreview);
   }

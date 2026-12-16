@@ -27,13 +27,15 @@ Prism's public shader path accepts linear BT.709 values. The preview converts th
 2. **Chroma and tonal grading:** saturation, highlight saturation, blowout, contrast, and tonal controls adjust the formation-space signal.
 3. **Shoulder:** a selectable per-channel C∞ shoulder compresses highlights toward the output peak, with a configurable white-clip input.
 4. **Outset:** a matrix maps the formed values back to linear BT.709. Inset, per-channel grading and shoulder, and outset together determine the resulting color and hue behavior.
-5. **Gamut handling:** optionally compress or clip to BT.709, Display P3, or BT.2020. The preview then displays the result in SDR or, when supported, HDR.
+5. **Output gamut target** limits the result to BT.709, Display P3, or BT.2020. The preview then displays the result in SDR or, when supported, HDR.
 
 Gamut handling is optional. The separate preview **Gamut warning** is a diagnostic, not a gamut-mapping operation. Selecting a wider target does not make an SDR sRGB preview a wide-gamut display.
 
-**Compress output** uses a smooth radial limiter after the shoulder and chroma grading, testing both zero and the selected peak in target RGB. It normally preserves XYZ Y, but smoothly raises the neutral luminance toward a floor of 85% of the clipped target’s Y when signed channels would otherwise darken saturated colors. The final output clip remains as a fallback if the neutral is outside the target cube. **Output clip** skips the radial limiter. Neither mode applies pre-shoulder formation compression. In both HLSL variants, mode `1` now compresses output; mode `2` remains output-only clipping.
+The default target is BT.709. Select **Off** to bypass the output limit. Both HLSL variants use `GAMUT_TARGET_OFF` (0), `GAMUT_TARGET_BT709` (1), `GAMUT_TARGET_P3` (2), and `GAMUT_TARGET_BT2020` (3).
 
 ## Primary authoring
+
+In **Flight-First Oklab**, choose BT.709, Display P3, or BT.2020 as the **Authoring gamut**. The solver fits the attenuation and hue targets against that gamut’s primaries. **Set Neutral** uses the selected gamut as the formation basis with zero attenuation and hue targets.
 
 The **CIE 1931 xy primary authoring** section defines the matrix geometry. Choose a reference gamut, then adjust global and per-primary **reach** and **hue offset**. Reach moves a primary along its ray relative to the reference boundary; hue rotates its direction around the authored white. Master strength scales the adjustments. Primary extrapolation permits reach beyond the boundary; normalized LMS is treated as a signed basis.
 
@@ -51,7 +53,7 @@ The **Prism Recommended** curve preset applies the Prism Default grade without c
 
 ## Tone, grading, and diagnostics
 
-Chroma grading runs after the shoulder and before the outset in the browser and both HLSL variants. It keeps the scene-driven highlight response and softens net saturation increases near Prism’s nonnegative RGB boundary. Output clipping can cap the final ray; output compression instead receives the uncapped ray.
+Chroma grading runs after the shoulder and before the outset in the browser and both HLSL variants. It keeps the scene-driven highlight response and softens net saturation increases near Prism’s nonnegative RGB boundary. An active output gamut target also limits chroma expansion against the target RGB bounds.
 
 - **Exposure** adjusts the input in stops. **Compression strength** and **White clip** shape the Prism shoulder; white clip is applied to the signal entering the shoulder after grading, not directly to the original EXR values.
 - **Prism shoulder** selects the original curve or an experimental C∞ Reinhard-based curve. The latter smoothly joins an identity region to a Reinhard core, with a smooth input warp that reaches the peak at finite white clip. Compression strength applies only to the original shoulder; Reinhard uses white clip without a strength control. It is not the standard global Reinhard operator. The effective white clip is raised above the peak when needed.
