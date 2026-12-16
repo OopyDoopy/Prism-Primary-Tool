@@ -79,7 +79,7 @@ pre{
 .previewMeasures{flex:1 1 340px;min-width:min(100%,300px);max-width:560px;display:grid;gap:14px}
 .previewMeasures .statusGrid{grid-template-columns:1fr}
 .previewMeasures .metric:nth-last-child(2){border-bottom:1px solid #252a30}
-.gamutViews{flex:1 0 100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.gamutViews{flex:1 0 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .gamutViews .plotLegend{gap:5px 10px}
 .previewCharts{flex:1 1 320px;min-width:min(100%,300px);max-width:480px;display:grid;gap:14px;align-content:start}
 
@@ -90,6 +90,7 @@ pre{
 #imageStatus{color:var(--muted);font-size:12px;word-break:break-word;margin:8px 0}
 #hdrStatus:not(.warn):not(.bad),#sourceStatus:not(.warn):not(.bad),#settingsStatus:not(.warn):not(.bad),#solverStatus:not(.warn):not(.bad){display:none}
 @media(max-width:1180px){main{grid-template-columns:1fr}.vizGrid{grid-template-columns:1fr}}
+@media(max-width:900px){.gamutViews{grid-template-columns:1fr}}
 @media(max-width:700px){.controlRow{grid-template-columns:112px 1fr 76px}.curveControls{grid-template-columns:1fr 1fr}}
 
 .tuningControls{align-content:start;max-height:calc(100vh - 105px);overflow-y:auto;scrollbar-gutter:stable}
@@ -183,6 +184,7 @@ pre{
     <div class="controlGroup"><h3>Curve presets</h3><div class="headerButtons" style="justify-content:flex-start;margin-top:7px"><button id="curveRecommended" type="button" title="Apply the recommended Prism grade without changing primaries, gamut handling, or the shoulder.">Prism Recommended</button><button id="resetGrade" type="button" title="Set grading sliders to neutral positions without changing the reference gamut or primaries.">Set Neutral</button></div></div>
 
     <!-- Output clip BT.709 is recommended for SDR; Output clip Display P3 for HDR. -->
+    <div class="selectorRow" style="margin-bottom:8px"><label>Input gamut conditioning<select id="prismInputGamut"><option value="off">Off</option><option value="cie">CIE 1931 locus</option><option value="bt709" selected>BT.709</option><option value="p3">Display P3</option><option value="bt2020">BT.2020</option></select></label></div>
     <div class="selectorRow"><label>Gamut handling<select id="prismGamut"><option value="off">Off</option><option value="output-bt709" selected>Output clip BT.709</option><option value="output-p3">Output clip Display P3</option><option value="output-bt2020">Output clip BT.2020</option><option value="post-bt709">Compress output BT.709</option><option value="post-p3">Compress output Display P3</option><option value="post-bt2020">Compress output BT.2020</option></select></label></div>
     <div class="selectorRow" style="margin-top:8px"><label>Contrast function<select id="contrastMode"><option value="anchored">Anchored C∞ tonal grading</option><option value="pow" selected>POW contrast (sign-preserving)</option></select></label></div>
     <label class="checkRow" style="margin-top:8px" title="Smoothly dampens per-channel tonal expansion toward luminance scaling (f(Y)/Y) in formation space when approaching the target gamut floor."><input id="tonalLumBlend" type="checkbox" checked> Gamut expansion guard</label>
@@ -264,6 +266,11 @@ pre{
     <div class="plotLegend"><span class="legendLine"><i></i>Authored gamut</span><span class="legendLine"><i class="dash"></i>Reference RGB cube</span></div>
     <small>Drag or use arrow keys to rotate · scroll to zoom · double-click or press Home to reset.</small>
   </div>
+  <div class="panel"><h2>3D BT.709 tone-mapped cube</h2>
+    <canvas id="bt709Lattice" width="800" height="680" tabindex="0" style="touch-action:none;cursor:grab" aria-label="Interactive BT.709 RGB cube deformed by Prism grading and tone mapping"></canvas>
+    <div class="plotLegend"><span class="legendLine"><i></i>Tone-mapped BT.709 cube (&#947; 2.2)</span><span class="legendLine"><i class="dash"></i>BT.709 [0, peak] (&#947; 2.2)</span></div>
+    <small>Drag or use arrow keys to rotate &#183; scroll to zoom &#183; double-click or press Home to reset.</small>
+  </div>
   <div class="panel"><h2>CIE xyY gamut and six-axis flights</h2>
     <canvas id="ciePlot" width="1000" height="720" aria-label="Interactive CIE xyY gamut volume with RGB and secondary axis flights"></canvas>
     <div class="plotLegend"><span class="legendLine"><i></i>Authored gamut volume</span><span class="legendLine"><i class="dash"></i>Reference gamut</span><span class="legendLine"><i class="dot" style="background:#ff6262"></i>Red</span><span class="legendLine"><i class="dot" style="background:#62e887"></i>Green</span><span class="legendLine"><i class="dot" style="background:#6d8fff"></i>Blue</span><span class="legendLine"><i class="dot" style="background:#f4db4c"></i>Yellow</span><span class="legendLine"><i class="dot" style="background:#4de3d2"></i>Cyan</span><span class="legendLine"><i class="dot" style="background:#ed54bf"></i>Magenta</span></div>
@@ -313,9 +320,9 @@ pre{
 </section>
 </main>
 
-<script src="authoring.js?v=expansion-guard-1"></script>
+<script src="authoring.js?v=post-shoulder-guard-1"></script>
 <script src="settings.js?v=high-integration-1"></script>
 <script src="tonemap.generated.js"></script>
-<script src="preview.js?v=lum-blend-2"></script>
+<script src="preview.js?v=post-shoulder-guard-1"></script>
 </body>
 </html>

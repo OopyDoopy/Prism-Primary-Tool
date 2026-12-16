@@ -27,11 +27,14 @@
   out vec4 outColor;
   uniform sampler2D uImage;
   uniform mat3 uSrc709, uInset, uOutset;
+  uniform int uInputGamut;
+  uniform mat3 uInputTarget;
+  uniform mat3 uInputTargetTo709;
   uniform vec3 uYWeights, uNeutral;
   uniform float uNeutralInvY;
   uniform vec4 uGrade0; // saturation, highlight saturation, blowout, gamut expansion guard
-  uniform vec4 uGrade1; // anchor in, anchor out, contrast, flare
-  uniform vec4 uGrade2; // highlight contrast, shadow contrast, highlights, shadows
+  uniform vec4 uGrade1; // anchor in, anchor out, contrast, deep shadow
+  uniform vec4 uGrade2; // highlight definition, shadow softness, highlight intensity, shadow brightness
   uniform int uToneMapper;
   uniform highp sampler3D uReferenceLut;
   uniform mat3 uToEGamut;
@@ -59,29 +62,29 @@
   float tonalOne(float x) {
     float anchorIn = max(uGrade1.x, 0.000001);
     float anchorOut = max(uGrade1.y, 0.0);
-    float contrast = uGrade1.z, flare = uGrade1.w;
-    float hContrast = uGrade2.x, sContrast = uGrade2.y;
-    float highlights = uGrade2.z, shadows = uGrade2.w;
-    if (contrast == 1.0 && flare == 0.0 && hContrast == 1.0 && sContrast == 1.0
-      && highlights == 1.0 && shadows == 1.0 && anchorIn == anchorOut) return x;
+    float contrast = uGrade1.z, deepShadow = uGrade1.w;
+    float highlightDefinition = uGrade2.x, shadowSoftness = uGrade2.y;
+    float highlightIntensity = uGrade2.z, shadowBrightness = uGrade2.w;
+    if (contrast == 1.0 && deepShadow == 0.0 && highlightDefinition == 1.0 && shadowSoftness == 1.0
+      && highlightIntensity == 1.0 && shadowBrightness == 1.0 && anchorIn == anchorOut) return x;
     float ax = abs(x);
     if (ax == 0.0) return 0.0;
     float normalized = max(ax / anchorIn, E);
     float contrasted = normalized;
     if (uContrastMode == 1) {
       float exponent = max(contrast,0.0);
-      if (flare > 0.0) {
+      if (deepShadow > 0.0) {
         float shadowDistance = clamp(1.0-normalized,0.0,1.0);
         float flatWeight = exp2(-normalized/max(shadowDistance,E));
-        exponent *= 1.0 + flatWeight*flare/(normalized+flare);
+        exponent *= 1.0 + flatWeight*deepShadow/(normalized+deepShadow);
       }
       contrasted = pow(normalized,exponent);
-    } else if (contrast != 1.0 || flare > 0.0) {
+    } else if (contrast != 1.0 || deepShadow > 0.0) {
       float exponent = contrast;
-      if (flare > 0.0) {
+      if (deepShadow > 0.0) {
         float shadowDistance = clamp(1.0-normalized,0.0,1.0);
         float flatWeight = exp2(-normalized/max(shadowDistance,E));
-        exponent *= 1.0 + flatWeight*flare/(normalized+flare);
+        exponent *= 1.0 + flatWeight*deepShadow/(normalized+deepShadow);
       }
       float inputStops = log2(normalized);
       float highStops = max(inputStops,0.0);
@@ -93,25 +96,25 @@
       }
       contrasted = exp2(exponent*min(inputStops,0.0)+outHigh);
     }
-    if (hContrast != 1.0) {
+    if (highlightDefinition != 1.0) {
       float d = max(contrasted-1.0,0.0), d2=d*d;
       float flatFactor = (1.0+d2)*exp2(-1.0/max(d2,E));
-      contrasted += d*(pow(1.0+flatFactor, 0.5*(hContrast-1.0))-1.0);
+      contrasted += d*(pow(1.0+flatFactor, 0.5*(highlightDefinition-1.0))-1.0);
     }
-    if (sContrast != 1.0) {
+    if (shadowSoftness != 1.0) {
       float d = clamp(1.0-contrasted,0.0,1.0), d2=d*d;
       float flatFactor = d2*d*exp2(1.0-1.0/max(d2,E));
-      contrasted *= pow(1.0+flatFactor,sContrast-1.0);
+      contrasted *= pow(1.0+flatFactor,shadowSoftness-1.0);
     }
-    if (highlights != 1.0 || shadows != 1.0) {
+    if (highlightIntensity != 1.0 || shadowBrightness != 1.0) {
       float stops = log2(max(contrasted,E));
       float disp = 0.0;
-      if (highlights != 1.0) {
-        float a=highlights-1.0;
+      if (highlightIntensity != 1.0) {
+        float a=highlightIntensity-1.0;
         disp += a*(1.5*abs(a)+0.5)*infTransition((stops-1.0)/7.0);
       }
-      if (shadows != 1.0) {
-        float a=shadows-1.0;
+      if (shadowBrightness != 1.0) {
+        float a=shadowBrightness-1.0;
         disp += a*(1.5*abs(a)+0.5)*infTransition((-1.0-stops)/7.0);
       }
       contrasted *= exp2(disp);
@@ -252,12 +255,14 @@
     }
     return neutral+direction*amount;
   }
-  vec3 applyTonalGrading(vec3 c) {
-    vec3 cRgb = vec3(tonalOne(c.r), tonalOne(c.g), tonalOne(c.b));
+  vec3 applyTonalAndShoulder(vec3 c) {
+    vec3 gradedRgb = vec3(tonalOne(c.r), tonalOne(c.g), tonalOne(c.b));
+    vec3 cRgb = vec3(shoulderOne(gradedRgb.r), shoulderOne(gradedRgb.g), shoulderOne(gradedRgb.b));
     if (uGrade0.w <= 0.0) return cRgb;
     float y = xyzY(c);
     if (y <= 1e-9) return cRgb;
-    vec3 cLum = c * (tonalOne(y) / y);
+    vec3 gradedLum = c * (tonalOne(y) / y);
+    vec3 cLum = vec3(shoulderOne(gradedLum.r), shoulderOne(gradedLum.g), shoulderOne(gradedLum.b));
     vec3 origin = uPrismTarget * (uOutset * cLum);
     vec3 delta = uPrismTarget * (uOutset * (cRgb - cLum));
     float demand = 0.0;
@@ -271,11 +276,60 @@
     float alpha = gamutSmoothUnitLimit(demand, uGrade0.w) / demand;
     return mix(cLum, cRgb, alpha);
   }
+  const mat3 M709_TO_XYZ = mat3(
+    vec3(0.4123907993, 0.2126390059, 0.0193308187),
+    vec3(0.3575843394, 0.7151686788, 0.1191947798),
+    vec3(0.1804807884, 0.0721923154, 0.9505321522)
+  );
+  const vec3 CIE_LOCUS_NORMALS[25] = vec3[25](
+    vec3(1.07748291, .00981379, -.03114051),
+    vec3(1.09810637, .07527688, -.10924910),
+    vec3(1.03502796, .18294270, -.15305999),
+    vec3(.91046561, .30881498, -.15992946),
+    vec3(.79799822, .40449214, -.14962868),
+    vec3(.67213360, .50864204, -.13541560),
+    vec3(.56187122, .59593166, -.11933756),
+    vec3(.56148962, .59622233, -.11927142),
+    vec3(.40781343, .70961735, -.08927537),
+    vec3(.06267833, .96111680, -.01899789),
+    vec3(-.33196076, 1.24711291, .06280766),
+    vec3(-.49225580, 1.36321273, .09609657),
+    vec3(0.0, 0.0, .91822495),
+    vec3(.00121746, -.00295193, .91987297),
+    vec3(.00124048, -.00298315, .91988155),
+    vec3(.00759785, -.00807105, .91900510),
+    vec3(.02801644, -.02024436, .91236298),
+    vec3(.08454220, -.04463241, .88542483),
+    vec3(.18201353, -.07304266, .82644545),
+    vec3(.26849517, -.08896964, .76559467),
+    vec3(.31617891, -.09642303, .73082342),
+    vec3(.47086232, -.10889139, .60727496),
+    vec3(.70881399, -.10701674, .39788549),
+    vec3(.90426687, -.08060544, .20305594),
+    vec3(1.02142474, -.03845388, .06210386)
+  );
+  vec3 conditionPrismInput(vec3 bt709) {
+    if (uInputGamut == 0) return bt709;
+    float y = dot(bt709, vec3(0.2126390059, 0.7151686788, 0.0721923154));
+    if (y <= 0.0) return vec3(0.0);
+    if (uInputGamut == 1) {
+      float t = 1.0;
+      vec3 xyz = M709_TO_XYZ * bt709;
+      for (int i = 0; i < 25; i++) {
+        float d = dot(CIE_LOCUS_NORMALS[i], xyz);
+        if (d < 0.0) t = min(t, y / (y - d));
+      }
+      return mix(vec3(y), bt709, t);
+    }
+    vec3 m = uInputTargetTo709 * max(uInputTarget * bt709, vec3(0.0));
+    float ym = dot(m, vec3(0.2126390059, 0.7151686788, 0.0721923154));
+    return ym > 0.0 ? m * (y / ym) : vec3(0.0);
+  }
   vec3 prismMap(vec3 input709) {
+    input709 = conditionPrismInput(input709);
     vec3 c=uInset*input709;
     float rolloff=prismYHighlightRolloff(c);
-    c=applyTonalGrading(c);
-    c=vec3(shoulderOne(c.r),shoulderOne(c.g),shoulderOne(c.b));
+    c=applyTonalAndShoulder(c);
     c=prismChromaAfter(c,rolloff);
     if(uPrismGamut==1) c=compressPrismOutput(c);
     vec3 output709=uOutset*c;
@@ -346,7 +400,7 @@
     program=gl.createProgram(); gl.attachShader(program,v); gl.attachShader(program,f); gl.linkProgram(program);
     if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     gl.deleteShader(v); gl.deleteShader(f); gl.useProgram(program);
-    for (const name of ['uToneMapper','uReferenceLut','uToEGamut','uHableWhite','uWhiteClip','uShoulderMode','uPsychoA','uPsychoB','uPsychoC','uPsychoMode','uOutputLinear','uImage','uSrc709','uInset','uOutset','uYWeights','uNeutral','uNeutralInvY','uContrastMode','uGrade0','uGrade1','uGrade2','uCurve','uGamutWarning','uGamutMatrix','uPrismGamut','uPrismTarget','uTargetTo709','uSplit']) u[name]=gl.getUniformLocation(program,name);
+    for (const name of ['uToneMapper','uReferenceLut','uToEGamut','uHableWhite','uWhiteClip','uShoulderMode','uPsychoA','uPsychoB','uPsychoC','uPsychoMode','uOutputLinear','uImage','uSrc709','uInset','uOutset','uYWeights','uNeutral','uNeutralInvY','uContrastMode','uGrade0','uGrade1','uGrade2','uCurve','uGamutWarning','uGamutMatrix','uInputGamut','uInputTarget','uInputTargetTo709','uPrismGamut','uPrismTarget','uTargetTo709','uSplit']) u[name]=gl.getUniformLocation(program,name);
     texture=gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,texture);
     const floatFilter=gl.getExtension('OES_texture_float_linear')?gl.LINEAR:gl.NEAREST;
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,floatFilter);
@@ -586,6 +640,10 @@
       gl.uniform4f(u.uGrade1,g.anchorIn,g.anchorOut,g.contrast,g.flare);
       gl.uniform4f(u.uGrade2,g.highlightContrast,g.shadowContrast,g.highlights,g.shadows);
       gl.uniform3f(u.uCurve,peak,Math.max(1,Number($('compression').value)||1),exp);
+      const inputGamut=$('prismInputGamut').value;
+      gl.uniform1i(u.uInputGamut,inputGamut==='off'?0:inputGamut==='cie'?1:2);
+      gl.uniformMatrix3fv(u.uInputTarget,false,mat(inputGamut==='off'||inputGamut==='cie'?I3:inv3(srcConversions[inputGamut])));
+      gl.uniformMatrix3fv(u.uInputTargetTo709,false,mat(inputGamut==='off'||inputGamut==='cie'?I3:srcConversions[inputGamut]));
       const prismGamut=$('prismGamut').value;
       const parts=prismGamut.split('-'),prefix=parts.length>1?parts[0]:'',gamutTarget=parts.length>1?parts[1]:prismGamut;
       gl.uniform1i(u.uPrismGamut,prismGamut==='off'?0:prefix==='output'?2:1);
@@ -665,7 +723,7 @@
   $('tonalLumBlend').addEventListener('change',window.updatePrismPreview);
   $('tonalLumSharpness').addEventListener('input',()=>{const r=$('tonalLumSharpness');$('tonalLumSharpnessN').value=r.value;window.updatePrismPreview()});
   $('tonalLumSharpnessN').addEventListener('input',()=>{const n=$('tonalLumSharpnessN'),v=Number(n.value);if(Number.isFinite(v)){$('tonalLumSharpness').value=String(Math.max(1,Math.min(32,v)));window.updatePrismPreview()}});
-  for (const id of ['gamutWarning','splitPosition','prismGamut']) {
+  for (const id of ['gamutWarning','splitPosition','prismInputGamut','prismGamut']) {
     $(id).addEventListener('input',window.updatePrismPreview);
   }
   $('savePreview').addEventListener('click',()=>cnv.toBlob(blob=>{
