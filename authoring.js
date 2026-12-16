@@ -297,9 +297,10 @@ function evalPrismBT709(rgb,p){
  const ratio=Math.max(Math.max(y(c),0)/Math.max(y([g.anchorIn,g.anchorIn,g.anchorIn]),1e-9),2**(-.75)),rolloff=smootherstep(clamp((Math.log2(ratio)+.75)/(PRISM_Y_ROLLOFF_STOPS+.75),0,1));
  const graded=c.map(v=>curveTonalGrade(v,g,mode)),lum=y(c),shoulderedRgb=graded.map(v=>selectedShoulder(v,shoulderPeak,Math.max(0,g.anchorOut),comp,clip));
  if($('tonalLumBlend').checked&&lum>1e-9){
-  const base=mul(c,curveTonalGrade(lum,g,mode)/lum),safe=base.map(v=>selectedShoulder(v,shoulderPeak,Math.max(0,g.anchorOut),comp,clip)),origin=project(safe),delta=project(sub(shoulderedRgb,safe));let demand=0,blocked=false;
-  for(let i=0;i<3;i++)if(delta[i]<0){if(origin[i]<=0)blocked=true;else demand=Math.max(demand,-delta[i]/origin[i])}
-  c=blocked?safe:demand>0?add(safe,mul(sub(shoulderedRgb,safe),gamutSmoothUnitLimitJS(demand,Math.max(1,Number($('tonalLumSharpness').value)||16))/demand)):shoulderedRgb;
+  const base=mul(c,curveTonalGrade(lum,g,mode)/lum),safe=base.map(v=>selectedShoulder(v,shoulderPeak,Math.max(0,g.anchorOut),comp,clip)),origin=project(safe),delta=project(sub(shoulderedRgb,safe));
+  const floorEps=Math.max(origin[0],origin[1],origin[2],1e-6)*1e-5;let demand=0;
+  for(let i=0;i<3;i++)if(delta[i]<0)demand=Math.max(demand,-delta[i]/(Math.max(origin[i],0)+floorEps));
+  c=demand>0?add(safe,mul(sub(shoulderedRgb,safe),gamutSmoothUnitLimitJS(demand,Math.max(1,Number($('tonalLumSharpness').value)||16))/demand)):shoulderedRgb;
  }else c=shoulderedRgb;
  const strength=clamp(g.dechroma*rolloff,0,1),availability=1-strength+strength/(1+peak/Math.max(g.anchorOut,1e-9));
  let amount=g.saturation*(1+(g.highlightSat-1)*rolloff*rolloff*(.5*rolloff+.5)*2/3)*availability;

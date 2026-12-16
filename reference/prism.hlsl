@@ -576,11 +576,11 @@ float3 ApplyGamutExpansionGuard(float3 target_rgb, float3 reference_lum, Config 
   if (!config.gamut_expansion_guard) return target_rgb;
   const float3 origin = BT709ToCompressionTarget(mul(config.outset_matrix, reference_lum), config.output_gamut_mode);
   const float3 delta = BT709ToCompressionTarget(mul(config.outset_matrix, target_rgb - reference_lum), config.output_gamut_mode);
+  const float floor_eps = max(max(origin.x, max(origin.y, origin.z)), 1e-6f) * 1e-5f;
   float demand = 0.f;
   [unroll] for (int i = 0; i < 3; ++i) {
     if (delta[i] < 0.f) {
-      if (origin[i] <= 0.f) return reference_lum;
-      demand = max(demand, -delta[i] / origin[i]);
+      demand = max(demand, -delta[i] / (max(origin[i], 0.f) + floor_eps));
     }
   }
   if (demand <= 0.f) return target_rgb;

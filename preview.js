@@ -265,11 +265,11 @@
     vec3 cLum = vec3(shoulderOne(gradedLum.r), shoulderOne(gradedLum.g), shoulderOne(gradedLum.b));
     vec3 origin = uPrismTarget * (uOutset * cLum);
     vec3 delta = uPrismTarget * (uOutset * (cRgb - cLum));
+    float floorEps = max(max(origin.r, max(origin.g, origin.b)), 1e-6) * 1e-5;
     float demand = 0.0;
     for (int i = 0; i < 3; i++) {
       if (delta[i] < 0.0) {
-        if (origin[i] <= 0.0) return cLum;
-        demand = max(demand, -delta[i] / origin[i]);
+        demand = max(demand, -delta[i] / (max(origin[i], 0.0) + floorEps));
       }
     }
     if (demand <= 0.0) return cRgb;
