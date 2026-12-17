@@ -21,8 +21,11 @@
 
 #ifndef PRISM_STANDALONE_HLSL_
 #define PRISM_STANDALONE_HLSL_
+#define PRISM_VERSION_MAJOR 1
+#define PRISM_VERSION_MINOR 0
+#define PRISM_VERSION_PATCH 0
 
-// Standalone Prism tone mapping. No external shader includes are required.
+// Standalone Prism tone mapping v1.0.0. No external shader includes are required.
 // Public entry points accept and return linear BT.709.
 // Copy this file into your project and include it from your shader.
 //   prism::Config cfg = prism::config::CreateResolved(1.f);

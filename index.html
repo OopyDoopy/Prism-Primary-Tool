@@ -128,6 +128,7 @@ pre{
 .tuningControls .heroNote{font-size:11px}.tuningControls .controlGroup{padding-top:7px;margin-top:7px}
 @media(max-width:1180px){.tuningControls{max-height:none;overflow:visible}.diagnostics{grid-template-columns:1fr}}
 @media(max-width:700px){.controlRow{grid-template-columns:100px minmax(0,1fr) 30px 70px}.controlRow input[type=number]{width:70px}}
+.pageFooter{font-size:11px;color:#8b949e;text-align:center;margin:18px 0 6px}
 </style>
 </head>
 <body>
@@ -333,8 +334,8 @@ pre{
     <canvas id="imageCanvas" width="960" height="540" aria-label="Prism tonemapped EXR image"></canvas>
     <canvas id="hdrCanvas" width="960" height="540" aria-label="HDR Prism EXR image" hidden></canvas>
       </div>
-      <aside id="prismInspector" class="panel prismOnly inspectorWidget" aria-label="Prism visual inspector">
-        <div class="healthRow">
+      <aside id="prismInspector" class="panel inspectorWidget" aria-label="Tone mapper visual inspector">
+        <div class="healthRow prismOnly">
           <div class="gauge toeGauge">
             <div class="gaugeHead"><b>Toe safety</b><span id="toeGaugeVal"></span></div>
             <div class="gaugeTrack" aria-hidden="true"><span class="gaugePin" id="toeGaugePin"></span></div>
@@ -374,24 +375,28 @@ pre{
           <canvas id="sweepXrayPlot" width="800" height="520" aria-label="BT.709 hue and exposure sweep from −4 to +8 EV"></canvas>
         </section>
         <section id="inspector-panel-tone" class="tabPanel" role="tabpanel" aria-labelledby="inspector-tab-tone" data-tab-panel="tone" hidden>
-          <h3>Tonal grading + shoulder</h3>
+          <h3 id="toneCurveHeading">Tonal grading + shoulder</h3>
           <canvas id="curve" width="1100" height="500" aria-label="Per-channel tonal grading and shoulder curve"></canvas>
-          <div class="plotLegend"><span class="legendLine"><i></i>Exposure + grading + shoulder</span><span class="legendLine"><i class="gold"></i>Exposure + shoulder</span><span class="legendLine"><i class="dash"></i>Identity</span></div>
-          <h3>Prism Y purity / blowout response</h3>
-          <canvas id="purityPlot" width="1100" height="500"></canvas>
-          <div class="plotLegend">
-            <span class="legendLine"><i class="gold"></i>Purity scale (sat × highlight sat)</span>
-            <span class="legendLine"><i class="green"></i>Blowout availability</span>
-            <span class="legendLine"><i class="blue"></i>Total chroma scale</span>
+          <div class="plotLegend"><span class="legendLine"><i></i><span id="toneCurveLegend">Exposure + grading + shoulder</span></span><span class="legendLine prismOnly"><i class="gold"></i>Exposure + shoulder</span><span class="legendLine"><i class="dash"></i>Identity</span></div>
+          <div class="prismOnly">
+            <h3>Prism Y purity / blowout response</h3>
+            <canvas id="purityPlot" width="1100" height="500"></canvas>
+            <div class="plotLegend">
+              <span class="legendLine"><i class="gold"></i>Purity scale (sat × highlight sat)</span>
+              <span class="legendLine"><i class="green"></i>Blowout availability</span>
+              <span class="legendLine"><i class="blue"></i>Total chroma scale</span>
+            </div>
           </div>
         </section>
         <section id="inspector-panel-diagnostics" class="tabPanel" role="tabpanel" aria-labelledby="inspector-tab-diagnostics" data-tab-panel="diagnostics" hidden>
           <h3>Pipeline health</h3>
           <div id="healthVerdicts"></div>
-          <h3>Inset channel crosstalk</h3>
-          <table class="xyTable crosstalkTable"><thead><tr><th scope="col">Working channel</th><th scope="col">R<sub>in</sub></th><th scope="col">G<sub>in</sub></th><th scope="col">B<sub>in</sub></th></tr></thead><tbody id="crosstalkGrid"></tbody></table>
+          <div class="prismOnly">
+            <h3>Inset channel crosstalk</h3>
+            <table class="xyTable crosstalkTable"><thead><tr><th scope="col">Working channel</th><th scope="col">R<sub>in</sub></th><th scope="col">G<sub>in</sub></th><th scope="col">B<sub>in</sub></th></tr></thead><tbody id="crosstalkGrid"></tbody></table>
+          </div>
           <h3>Axis response</h3>
-          <table class="xyTable"><thead><tr><th scope="col">Axis</th><th scope="col">Toe Floor</th><th scope="col">Guard Peak (80%)</th><th scope="col">Atten (+4 EV)</th><th scope="col">Hue Δh (+4 EV)</th></tr></thead><tbody id="axisDiagTable"></tbody></table>
+          <table class="xyTable"><thead><tr><th scope="col">Axis</th><th scope="col" class="prismOnly">Toe Floor</th><th scope="col" class="prismOnly">Guard Peak (80%)</th><th scope="col">Atten (+4 EV)</th><th scope="col">Hue Δh (+4 EV)</th></tr></thead><tbody id="axisDiagTable"></tbody></table>
         </section>
       </aside>
     </div>
@@ -418,10 +423,11 @@ pre{
   </div>
 </section>
 </main>
+<footer class="pageFooter" id="versionFooter">Prism Web Builder v1.0.0 · Prism HLSL v1.0.0</footer>
 
-<script src="authoring.js?v=overhaul-14"></script>
-<script src="settings.js?v=overhaul-12"></script>
+<script src="authoring.js?v=1.0.0"></script>
+<script src="settings.js?v=1.0.0"></script>
 <script src="tonemap.generated.js"></script>
-<script src="preview.js?v=overhaul-13"></script>
+<script src="preview.js?v=1.0.0"></script>
 </body>
 </html>

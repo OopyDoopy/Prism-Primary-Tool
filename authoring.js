@@ -185,6 +185,31 @@ function computeFormationFlights(p,s=flightShoulderParams()){
   return [k,{samples,...flightMetrics(axis,samples[24].lab,s.peak)}];
  }));
 }
+const isPrismTone=()=>Number($('toneMapper').value)===0;
+const probeTone=inputs=>window.evalActiveToneMapperBatch?.(inputs);
+const referenceLoading='Loading reference transform…';
+function drawReferenceLoading(canvas){
+ const ctx=canvas.getContext('2d');
+ ctx.save();ctx.fillStyle='#0b0d10';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='#aab3bd';ctx.font='20px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.fillText(referenceLoading,canvas.width/2,canvas.height/2);ctx.restore();
+}
+function computeExternalFlights(){
+ if(typeof window.evalActiveToneMapperBatch!=='function')return null;
+ const axes=Object.entries(AXIS_MIXES);
+ const stops=Array.from({length:41},(_,i)=>i/4-2);
+ const out=probeTone(axes.flatMap(([,axis])=>stops.map(ev=>axis.map(v=>v*2**ev))));
+ if(!out)return null;
+ const peak=Math.max(activeTonePeak(),1e-6);
+ return Object.fromEntries(axes.map(([key,axis],row)=>{
+  const samples=stops.map((ev,i)=>{
+   const offset=(row*stops.length+i)*3;
+   const rgb=Array.from(out.subarray(offset,offset+3));
+   return {ev,rgb,lab:linear709ToOklab(rgb.map(v=>v/peak))};
+  });
+  return [key,{samples,...flightMetrics(axis,samples[24].lab)}];
+ }));
+}
 function boundaryToeMargin(inset){
  return 100*Math.min(...Object.values(AXIS_MIXES).map(axis=>{
   const w=m3v(inset,axis);
@@ -426,7 +451,9 @@ function bindPairs(){for(const id of ALL_PAIRS){const r=$(id),n=$(id+'N');r.addE
 
 function drawOklabFlights(p,flights){
  const canvas=$('oklabFlightPlot'),ctx=canvas.getContext('2d'),{width,height}=canvas;
- const inputs=Object.fromEntries(Object.entries(AXIS_MIXES).map(([k,axis])=>[k,linear709ToOklab(m3v(p.flightTo709,axis))]));
+ if(!flights)return drawReferenceLoading(canvas);
+ const to709=isPrismTone()?p.flightTo709:I3;
+ const inputs=Object.fromEntries(Object.entries(AXIS_MIXES).map(([k,axis])=>[k,linear709ToOklab(m3v(to709,axis))]));
  const extent=Math.max(...Object.values(inputs).map(oklabChroma),
   ...Object.values(flights).flatMap(f=>f.samples.map(s=>oklabChroma(s.lab))));
  const radius=Math.min(width,height)*.43,scale=radius/Math.max(extent,.01);
@@ -478,8 +505,20 @@ function rimRGB(h){
  return AXIS_MIXES[RIM_KEYS[edge]].map((v,i)=>v*(1-t)+AXIS_MIXES[RIM_KEYS[(edge+1)%6]][i]*t);
 }
 function drawOklabGamut3D(p){
- const evaluate=makePrismDiagEvaluator(p);
+ const prism=isPrismTone(),evaluate=prism?makePrismDiagEvaluator(p):null;
  const c=$('oklabGamut3D'),ctx=c.getContext('2d'),W=c.width,H=c.height;
+ const purities=$('gamut3dMid').checked?[.5,1]:[1];
+ const to709=prism?p.flightTo709:I3;
+ function shellInput(purity,ev,i){
+  const rim=m3v(to709,rimRGB(i/4)),gray=m3v(M709XYZ,rim)[1];
+  return rim.map(v=>(v*purity+gray*(1-purity))*2**ev);
+ }
+ let output,peak,offset=0;
+ if(!prism){
+  output=probeTone(purities.flatMap(purity=>GAMUT_STOPS.flatMap(ev=>Array.from({length:24},(_,i)=>shellInput(purity,ev,i)))));
+  if(!output)return drawReferenceLoading(c);
+  peak=Math.max(activeTonePeak(),1e-6);
+ }
  const {yaw,pitch,zoom}=gamut3dView,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
  const scale=Math.min(W,H)*.77*zoom,segments=[],labels=[];
  const project=([L,a,b])=>{
@@ -489,8 +528,12 @@ function drawOklabGamut3D(p){
  const segment=(from,to,color,dash=false)=>segments.push({from,to,color,dash,depth:(from[2]+to[2])/2});
  function shell(purity,alpha){
   const rows=GAMUT_STOPS.map(ev=>Array.from({length:24},(_,i)=>{
-   const rim=m3v(p.flightTo709,rimRGB(i/4)),gray=m3v(M709XYZ,rim)[1];
-   const {rgb}=evaluate(rim.map(v=>(v*purity+gray*(1-purity))*2**ev));
+   let rgb;
+   if(prism)rgb=evaluate(shellInput(purity,ev,i)).rgb;
+   else {
+    rgb=Array.from(output.subarray(offset,offset+3),v=>clamp(v/peak,0,1));
+    offset+=3;
+   }
    return {point:project(linear709ToOklab(rgb)),rgb};
   }));
   function connect(a,b){
@@ -514,8 +557,7 @@ function drawOklabGamut3D(p){
    labels.push([names[i],point]);
   });
  }
- if($('gamut3dMid').checked)shell(.5,.45);
- shell(1,1);
+ for(const purity of purities)shell(purity,purity===1?1:.45);
  ctx.fillStyle='#0b0d10';ctx.fillRect(0,0,W,H);
  ctx.lineWidth=1.6;
  for(const {from,to,color,dash} of segments.sort((a,b)=>a.depth-b.depth)){
@@ -558,14 +600,33 @@ function bind3DInteraction(canvas,view){
 }
 
 function drawSweepXray(p){
- const evaluate=makePrismDiagEvaluator(p);
+ const prism=isPrismTone(),evaluate=prism?makePrismDiagEvaluator(p):null;
  const c=$('sweepXrayPlot'),ctx=c.getContext('2d'),mode=$('sweepMode').value;
  const width=96,height=64,image=new ImageData(width,height);
+ let output,peak;
+ if(!prism){
+  const inputs=[];
+  for(let x=0;x<width;x++){
+   const rim=rimRGB(6*x/width);
+   for(let y=0;y<height;y++)inputs.push(rim.map(v=>v*2**(8-12*y/(height-1))));
+  }
+  output=probeTone(inputs);
+  if(!output)return drawReferenceLoading(c);
+  peak=Math.max(activeTonePeak(),1e-6);
+ }
  const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
  for(let x=0;x<width;x++){
-  const rim=m3v(p.flightTo709,rimRGB(6*x/width)),hue=oklabHueDeg(linear709ToOklab(rim));
+  const edge=rimRGB(6*x/width),rim=prism?m3v(p.flightTo709,edge):edge,hue=oklabHueDeg(linear709ToOklab(rim));
   for(let y=0;y<height;y++){
-   const ev=8-12*y/(height-1),{rgb,guardPct,clipped}=evaluate(rim.map(v=>v*2**ev));
+   let rgb,guardPct=0,clipped;
+   if(prism){
+    const ev=8-12*y/(height-1);
+    ({rgb,guardPct,clipped}=evaluate(rim.map(v=>v*2**ev)));
+   }else{
+    const offset=3*(x*height+y),raw=output.subarray(offset,offset+3);
+    clipped=raw.some(v=>v< -1e-5||v>peak+1e-5);
+    rgb=Array.from(raw,v=>clamp(v/peak,0,1));
+   }
    let color;
    if(mode==='hue'){
     const lab=linear709ToOklab(rgb),delta=oklabChroma(lab)<1e-7?0:wrapDeg(oklabHueDeg(lab)-hue);
@@ -602,7 +663,7 @@ function drawSweepXray(p){
   ctx.fillRect(x,top+h,1,7);ctx.fillText(key.toUpperCase(),x-5,top+h+25);
  });
  const legend={hue:'Cyan −30°    ·    Neutral 0°    ·    Amber +30°',guard:'Slate 0%    ·    Amber 50%+    ·    Magenta output gamut limit'};
- if(legend[mode])ctx.fillText(legend[mode],left, c.height-15);
+ if(legend[mode])ctx.fillText(!prism&&mode==='guard'?'Magenta · output gamut limit':legend[mode],left,c.height-15);
 }
 function cinfinityShoulder(x,peak,anchor,compression,whiteClip){const magnitude=Math.abs(x),clip=Math.max(whiteClip,peak+Math.max(peak*1e-6,1e-6));if(magnitude<=anchor)return x;if(magnitude>=clip)return Math.sign(x)*peak;const range=peak-anchor,clipRange=clip-anchor,d=magnitude-anchor,inv=range*(clipRange-d)/((clip-peak)*d),weight=2**(-inv/compression),denom=weight+inv,transition=denom>0?(d/clipRange)*(weight/denom):1;return Math.sign(x)*(magnitude+(peak-clip)*transition)}
 function smoothInfinite(t){if(t<=0)return 0;if(t>=1)return 1;return 1/(1+2**((1-2*t)/(t*(1-t))))}
@@ -638,12 +699,22 @@ function curveTonalGrade(x,g,mode){
  return Math.sign(x)*contrasted*anchorOut;
 }
 function previewPeak(){const n=Number($('hdrPeakStops').value);return $('outputMode').value==='hdr'?2**clamp(Number.isFinite(n)?n:2.3,0,10):1}
+function activeTonePeak(){const tone=Number($('toneMapper').value);return tone===3||tone===4?1:previewPeak()}
+function activeToneName(){const select=$('toneMapper');return select.options[select.selectedIndex].text}
 function drawCurve(){
  const c=$('curve'),ctx=c.getContext('2d'),W=c.width,H=c.height;
  const left=70,right=28,top=48,bottom=65,pw=W-left-right,ph=H-top-bottom;
  ctx.fillStyle='#0b0d10';ctx.fillRect(0,0,W,H);
- const g=controlsGrade(),mode=$('contrastMode').value,anchor=Math.max(0,g.anchorOut),peak=Math.max(Math.max(g.anchorOut,1e-6)+1e-6,previewPeak()),comp=Math.max(1,+$('compression').value||1),clip=Math.max(.001,Number($('whiteClip').value)||100),exposure=2**(+$('exposure').value||0);
- const center=Math.max(g.anchorIn,1e-6),minStop=-10,maxStop=Math.max(8,Math.ceil(Math.log2(Math.max(peak*4,g.anchorIn*30,clip)/(exposure*center)))),my=Math.max(1,peak*1.1);
+ const prism=isPrismTone(),g=controlsGrade(),mode=$('contrastMode').value,anchor=Math.max(0,g.anchorOut),peak=prism?Math.max(Math.max(g.anchorOut,1e-6)+1e-6,previewPeak()):activeTonePeak(),comp=Math.max(1,+$('compression').value||1),clip=Math.max(.001,Number($('whiteClip').value)||100),ev=+$('exposure').value||0,exposure=2**ev;
+ const center=prism?Math.max(g.anchorIn,1e-6):.18,minStop=-10,maxStop=Math.max(8,Math.ceil(Math.log2((prism?Math.max(peak*4,g.anchorIn*30,clip):peak*4)/(exposure*center))));
+ let samples,output,my=Math.max(1,peak*1.1);
+ if(!prism){
+  samples=Array.from({length:400},(_,i)=>center*2**(minStop+(maxStop-minStop)*i/399));
+  const rgb=probeTone(samples.map(x=>Array(3).fill(x*exposure)));
+  if(!rgb)return drawReferenceLoading(c);
+  output=samples.map((_,i)=>.212639*rgb[3*i]+.7151687*rgb[3*i+1]+.0721923*rgb[3*i+2]);
+  my=Math.max(my,...output);
+ }
  const map=(x,y)=>[left+(Math.log2(x/center)-minStop)/(maxStop-minStop)*pw,top+ph-y/my*ph];
  ctx.strokeStyle='#31373e';ctx.lineWidth=1;ctx.fillStyle='#9ca6b2';ctx.font='20px system-ui';ctx.textAlign='center';
  for(let stop=minStop;stop<=maxStop;stop+=2){const x=map(center*2**stop,0)[0];ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+ph);ctx.stroke();ctx.fillText(stop===0?'0':(stop>0?'+':'')+stop,x,top+ph+21)}
@@ -652,9 +723,16 @@ function drawCurve(){
  ctx.save();ctx.beginPath();ctx.rect(left,top,pw,ph);ctx.clip();
  const draw=(color,dash,fn,width)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.beginPath();let started=false;for(let i=0;i<=1400;i++){const x=center*2**(minStop+(maxStop-minStop)*i/1400),y=fn(x);if(!Number.isFinite(y)){started=false;continue}const q=map(x,y);if(started)ctx.lineTo(...q);else{ctx.moveTo(...q);started=true}}ctx.stroke()};
  draw('#69727e',[6,6],x=>x,1.3);
+ if(prism){
  draw('#ffd59a',[8,6],x=>selectedShoulder(x*exposure,peak,anchor,comp,clip),1.8);
  draw('#eef1f4',[],x=>selectedShoulder(curveTonalGrade(x*exposure,g,mode),peak,anchor,comp,clip),2.6);
- ctx.restore();ctx.setLineDash([]);ctx.fillStyle='#9ca6b2';ctx.textAlign='right';ctx.fillText(`${mode==='pow'?'POW contrast':'Anchored grading'} · peak ${peak.toFixed(2)} · exposure ${Math.log2(exposure).toFixed(2)} EV`,W-right,25);ctx.textAlign='left';
+ }else{
+  ctx.strokeStyle='#eef1f4';ctx.lineWidth=2.6;ctx.setLineDash([]);ctx.beginPath();
+  samples.forEach((x,i)=>i?ctx.lineTo(...map(x,output[i])):ctx.moveTo(...map(x,output[i])));
+  ctx.stroke();
+ }
+ const label=prism?(mode==='pow'?'POW contrast':'Anchored grading'):activeToneName();
+ ctx.restore();ctx.setLineDash([]);ctx.fillStyle='#9ca6b2';ctx.textAlign='right';ctx.fillText(`${label} · peak ${peak.toFixed(2)} · exposure ${ev.toFixed(2)} EV`,W-right,25);ctx.textAlign='left';
 }
 const smootherstep=x=>x*x*x*(x*(x*6-15)+10);
 const PRISM_Y_ROLLOFF_STOPS=2.75*Math.log2(10);
@@ -662,6 +740,7 @@ function drawPurityPlot(){const c=$('purityPlot'),ctx=c.getContext('2d'),W=c.wid
 function fmtM(m){return [0,1,2].map(r=>'  '+m.slice(r*3,r*3+3).map(v=>(v>=0?' ':'')+v.toFixed(9)+'f').join(', ')).join(',\n')}
 const signedHue=degrees=>(degrees>=0?'+':'')+degrees.toFixed(1)+'°';
 function updateVisualSummary(p,flights,goldilocks){
+ if(isPrismTone()&&goldilocks){
  const {toe,guard,toeStatus,guardStatus}=goldilocks;
  const gauges=[
   ['toe',toe.toFixed(2),clamp(toe/15*100,0,100),toeStatus,{bad:'Collapse risk',warn:'Tight',good:'Safe'}],
@@ -674,7 +753,12 @@ function updateVisualSummary(p,flights,goldilocks){
   pill.className='statusPill '+status;
   pill.textContent=labels[status];
  }
- const {peak}=flightShoulderParams();
+ }
+ if(!flights){
+  $('axisStrip').innerHTML='<div class="muted">'+referenceLoading+'</div>';
+  return;
+ }
+ const peak=isPrismTone()?flightShoulderParams().peak:Math.max(activeTonePeak(),1e-6);
  const cssColor=rgb=>'rgb('+rgb.map(value=>Math.round(255*clamp(value/peak,0,1)**(1/2.2))).join(', ')+')';
  $('axisStrip').innerHTML=['r','g','b','y','c','m'].map(key=>{
   const {samples,attenPct,hueDriftDeg}=flights[key];
@@ -695,18 +779,31 @@ function worstHue(axes){
  return DIAG_AXES.reduce((a,b)=>Math.abs(axes[a].hueDriftDeg)>=Math.abs(axes[b].hueDriftDeg)?a:b);
 }
 const formatEV=ev=>(ev>0?'+':'')+ev+' EV';
+function highlightHueCard(axes){
+ const axis=worstHue(axes),hue=Math.abs(axes[axis].hueDriftDeg);
+ return ['Highlight Hue Consistency',hue.toFixed(1)+'° ('+axis.toUpperCase()+')',
+  hue<5?'Consistent':hue<15?'Visible drift':'Strong drift',hue<5?'good':hue<15?'warn':'bad'];
+}
+const healthCard=([name,value,label,status])=>
+ '<div class="healthCard"><span>'+name+'</span><b>'+value+'</b><span class="statusPill '+status+'">'+label+'</span></div>';
 function updateDiagnostics(p,flights,goldilocks){
+ if(!isPrismTone()){
+  $('healthVerdicts').innerHTML=flights?healthCard(highlightHueCard(flights)):'<div class="muted">'+referenceLoading+'</div>';
+  $('axisDiagTable').innerHTML=flights?DIAG_AXES.map(key=>{
+   const {attenPct,hueDriftDeg}=flights[key];
+   return `<tr><th scope="row">${key.toUpperCase()}</th><td class="prismOnly" hidden>–</td><td class="prismOnly" hidden>–</td><td>${attenPct.toFixed(1)}%</td><td>${signedHue(hueDriftDeg)}</td></tr>`;
+  }).join(''):'';
+  return;
+ }
  const {axes,toe,toeAxis,toeStatus,guard,guardAxis,guardEV,guardStatus}=goldilocks;
- const hueAxis=worstHue(axes),hue=Math.abs(axes[hueAxis].hueDriftDeg);
  const condition=maxRowSum(p.inset)*maxRowSum(p.outset);
  const cards=[
   ['Toe Gradient Safety',toe.toFixed(2)+'% ('+toeAxis.toUpperCase()+')',{good:'Safe',warn:'Tight',bad:'Collapse risk'}[toeStatus],toeStatus],
   ['Guard Activity (80% purity)',guard.toFixed(1)+'% ('+guardAxis.toUpperCase()+' @ '+formatEV(guardEV)+')',{good:'Light',warn:'Moderate',bad:'Heavy'}[guardStatus],guardStatus],
-  ['Highlight Hue Consistency',hue.toFixed(1)+'° ('+hueAxis.toUpperCase()+')',hue<5?'Consistent':hue<15?'Visible drift':'Strong drift',hue<5?'good':hue<15?'warn':'bad'],
+  highlightHueCard(axes),
   ['Outset Amplification',condition.toFixed(2)+'× · min outset '+Math.min(...p.outset).toFixed(3),condition<3?'Low':condition<10?'Moderate':'High',condition<3?'good':condition<10?'warn':'bad']
  ];
- $('healthVerdicts').innerHTML=cards.map(([name,value,label,status])=>
-  '<div class="healthCard"><span>'+name+'</span><b>'+value+'</b><span class="statusPill '+status+'">'+label+'</span></div>').join('');
+ $('healthVerdicts').innerHTML=cards.map(healthCard).join('');
  $('crosstalkGrid').innerHTML=['R','G','B'].map((key,row)=>
   '<tr><th scope="row">'+key+'<sub>work</sub></th>'+p.inset.slice(row*3,row*3+3).map(value=>
    '<td class="'+(value<0?'negative':'')+'" style="--fill:'+clamp(Math.abs(value)*100,0,100)+'%">'+(value*100).toFixed(1)+'%</td>').join('')+'</tr>').join('');
@@ -717,6 +814,9 @@ function updateDiagnostics(p,flights,goldilocks){
 }
 
 const PRISM_TOOL_URL = 'https://oopydoopy.github.io/Prism-Primary-Tool/';
+const WEB_BUILDER_VERSION = '1.0.0';
+const PRISM_HLSL_VERSION = '1.0.0';
+if($('versionFooter'))$('versionFooter').textContent='Prism Web Builder v'+WEB_BUILDER_VERSION+' · Prism HLSL v'+PRISM_HLSL_VERSION;
 function formatAuthoringSummary(p){
  if(importedInset)return 'Mode: Imported 3x3 inset matrix (strength='+$('strength').value+')';
  if($('authorMode').value==='flight')return 'Mode: Flight-First Oklab (gamut='+p.gamut+', strength='+$('strength').value+', R='+$('rAtten').value+'%/'+$('rFlightHue').value+' deg, G='+$('gAtten').value+'%/'+$('gFlightHue').value+' deg, B='+$('bAtten').value+'%/'+$('bFlightHue').value+' deg)';
@@ -742,7 +842,7 @@ function buildDynamicHlsl(templateText,p,flights,goldilocks){
  const drift=FLIGHT_KEYS.map(k=>k.toUpperCase()+' '+flights[k].hueDriftDeg.toFixed(2)+' deg').join(', ');
  const block=[
   '// PRISM_MATRICES_BEGIN',
-  '// Generated by Prism Primary Tool: '+PRISM_TOOL_URL,
+  '// Generated by Prism Primary Tool v'+WEB_BUILDER_VERSION+': '+PRISM_TOOL_URL,
   '// '+formatAuthoringSummary(p),
   '// Boundary toe margin '+goldilocks.toe.toFixed(2)+'%. Oklab +4 EV hue drift: '+drift+'.',
   formatHlslMacro('PRISM_DEFAULT_INSET',p.inset),
@@ -781,7 +881,12 @@ async function downloadDynamicHlsl(url,filename,button){
 }
 $('downloadRenoHlsl').onclick=()=>downloadDynamicHlsl('reference/prism.hlsl','prism.hlsl',$('downloadRenoHlsl'));
 $('downloadStandaloneHlsl').onclick=()=>downloadDynamicHlsl('reference/prism_standalone.hlsl','prism_standalone.hlsl',$('downloadStandaloneHlsl'));
-function updateToneVisibility(){const tone=Number($('toneMapper').value);for(const el of document.querySelectorAll('.prismOnly'))el.hidden=tone!==0;$('prismCompressionControl').hidden=tone!==0||$('shoulderMode').value==='1';$('hableControls').hidden=tone!==1;$('acesRgcControl').hidden=tone!==3;$('psychoControls').hidden=tone!==5;const hdr=$('outputMode').value==='hdr';$('hdrPeakControl').hidden=!hdr||tone===3||tone===4;}
+function updateToneVisibility(){const tone=Number($('toneMapper').value);for(const el of document.querySelectorAll('.prismOnly'))el.hidden=tone!==0;$('prismCompressionControl').hidden=tone!==0||$('shoulderMode').value==='1';$('hableControls').hidden=tone!==1;$('acesRgcControl').hidden=tone!==3;$('psychoControls').hidden=tone!==5;const hdr=$('outputMode').value==='hdr';$('hdrPeakControl').hidden=!hdr||tone===3||tone===4;
+ $('toneCurveHeading').textContent=tone===0?'Tonal grading + shoulder':'Tone mapping curve';
+ $('toneCurveLegend').textContent=tone===0?'Exposure + grading + shoulder':'Exposure + tone mapping';
+ $('curve').setAttribute('aria-label',tone===0?'Per-channel tonal grading and shoulder curve':'Tone mapping luminance curve');
+ $('sweepMode').options[2].textContent=tone===0?'Guard & Clip Map':'Clip Map';
+}
 let activeInspectorTab='oklab';
 const inspectorTabs=[...document.querySelectorAll('#prismInspector .tabBtn')];
 const inspectorPanels=[...document.querySelectorAll('#prismInspector .tabPanel')];
@@ -792,7 +897,7 @@ function drawActiveInspectorTab(p,flights,goldilocks){
   case 'oklab': drawOklabFlights(p,flights); break;
   case 'gamut3d': drawOklabGamut3D(p); break;
   case 'sweep': drawSweepXray(p); break;
-  case 'tone': drawCurve(); drawPurityPlot(); break;
+  case 'tone': drawCurve(); if(isPrismTone())drawPurityPlot(); break;
   case 'diagnostics': updateDiagnostics(p,flights,goldilocks); break;
  }
 }
@@ -828,7 +933,26 @@ for(const [id,tab] of [['sweepMode','sweep'],['gamut3dRef','gamut3d'],['gamut3dM
   if(activeInspectorTab===tab&&inspectorPrism)drawActiveInspectorTab(inspectorPrism,inspectorFlights,inspectorGoldilocks);
  });
 }
-function updateAll(){try{updateToneVisibility();updateReachLimits();savePrimarySlots();renderSlotButtons();updateHuePillStates();const flightMode=$('authorMode').value==='flight';$('flightControls').hidden=!flightMode;$('geomControls').hidden=flightMode;const p=buildPrism();validConfig(p);const flights=computeFormationFlights(p),goldilocks=computeGoldilocksMetrics(p);inspectorPrism=p;inspectorFlights=flights;inspectorGoldilocks=goldilocks;updateVisualSummary(p,flights,goldilocks);drawActiveInspectorTab(p,flights,goldilocks);updateHlsl(p,flights,goldilocks);$('solverStatus').textContent='';$('solverStatus').className='good';if(window.updatePrismPreview)window.updatePrismPreview()}catch(e){$('solverStatus').textContent='Invalid authoring configuration: '+(e.message||e);$('solverStatus').className='bad';$('matrixText').textContent='Invalid primary configuration';console.warn(e)}}
+function updateAll(){
+ try{
+  updateToneVisibility();updateReachLimits();savePrimarySlots();renderSlotButtons();updateHuePillStates();
+  const flightMode=$('authorMode').value==='flight';
+  $('flightControls').hidden=!flightMode;$('geomControls').hidden=flightMode;
+  const p=buildPrism();validConfig(p);
+  const prism=isPrismTone();
+  const flights=prism?computeFormationFlights(p):computeExternalFlights();
+  const goldilocks=prism?computeGoldilocksMetrics(p):null;
+  inspectorPrism=p;inspectorFlights=flights;inspectorGoldilocks=goldilocks;
+  updateVisualSummary(p,flights,goldilocks);drawActiveInspectorTab(p,flights,goldilocks);
+  if(prism)updateHlsl(p,flights,goldilocks);
+  $('solverStatus').textContent='';$('solverStatus').className='good';
+  if(window.updatePrismPreview)window.updatePrismPreview();
+ }catch(e){
+  $('solverStatus').textContent='Invalid authoring configuration: '+(e.message||e);
+  $('solverStatus').className='bad';$('matrixText').textContent='Invalid primary configuration';console.warn(e);
+ }
+}
+window.refreshInspector=()=>{if(!isPrismTone())updateAll()};
 bindPairs();syncAllNumbers();
 // Reset each slider through its normal input handler so paired fields and plots stay in sync.
 const neutralSliderValues={strength:1,basisScale:1,globalReach:1,globalHue:0,rReach:1,rHue:0,gReach:1,gHue:0,bReach:1,bHue:0,saturation:1,highlightSat:1,dechroma:0,highlights:1,highlightContrast:1,contrast:1,shadowContrast:1,shadows:1,deepShadowV2:0,anchorIn:.18,anchorOut:.18};

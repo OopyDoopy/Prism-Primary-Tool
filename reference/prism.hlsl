@@ -21,12 +21,15 @@
 
 #ifndef RENODX_MOD_PRISM_HLSL_
 #define RENODX_MOD_PRISM_HLSL_
+#define PRISM_VERSION_MAJOR 1
+#define PRISM_VERSION_MINOR 0
+#define PRISM_VERSION_PATCH 0
 
-#include "../../../shaders/tonemap/neutwo.hlsl"
-#include "../../../shaders/math.hlsl"
-#include "../../../shaders/color/rgb.hlsl"
+#include "../../shaders/tonemap/neutwo.hlsl"
+#include "../../shaders/math.hlsl"
+#include "../../shaders/color/rgb.hlsl"
 
-// Prism tone mapping. This file is intended to live directly in a RenoDX mod folder.
+// Prism tone mapping v1.0.0. This file is intended to live directly in a RenoDX mod folder.
 // Public entry points accept and return linear BT.709.
 //
 // Primary authoring resolves the gamut hull, white point, primary controls,

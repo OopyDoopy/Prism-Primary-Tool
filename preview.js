@@ -25,7 +25,7 @@
   precision highp int;
   in vec2 vUV;
   out vec4 outColor;
-  uniform sampler2D uImage;
+  uniform highp sampler2D uImage;
   uniform mat3 uSrc709, uInset, uOutset;
   uniform int uInputGamut;
   uniform mat3 uInputTarget;
@@ -352,6 +352,7 @@
     if (!gl.getShaderParameter(obj,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(obj));
     return obj;
   }
+  const hasFloatFbo = Boolean(gl.getExtension('EXT_color_buffer_float'));
   let program, texture, u={};
   try {
     const v=makeShader(gl.VERTEX_SHADER,VERT), f=makeShader(gl.FRAGMENT_SHADER,FRAG);
@@ -474,7 +475,7 @@
     try {
       if (!window.matchMedia('(dynamic-range: high)').matches) throw Error('The browser does not report an HDR-capable display. Enable HDR in your operating system and use an HDR display.');
       if (!navigator.gpu) throw Error('This browser does not provide WebGPU.');
-      if (!gl.getExtension('EXT_color_buffer_float')) throw Error('Floating-point WebGL rendering is unavailable.');
+      if (!hasFloatFbo) throw Error('Floating-point WebGL rendering is unavailable.');
       const adapter=await navigator.gpu.requestAdapter();
       if (!adapter) throw Error('No WebGPU adapter is available.');
       device=await adapter.requestDevice();
@@ -555,28 +556,13 @@
       gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_WRAP_R,gl.CLAMP_TO_EDGE);
       gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA32F,size,size,size,0,gl.RGBA,gl.FLOAT,new Float32Array(bytes));gl.activeTexture(gl.TEXTURE0);
       referenceLuts[name]=lut;window.updatePrismPreview();
+      if(window.refreshInspector) window.refreshInspector();
     } catch(e){status.textContent='Failed to load reference transform: '+e.message;console.error(e);} finally {delete loadingLuts[name];}
   }
-  let loaded=false;
-  let scheduled=false;
-  function render() {
-    scheduled=false;
-    if (!loaded) return;
-    try {
-      const prism=buildPrism();
-      validConfig(prism);
-      const inset=prism.inset;
-      const outset=prism.outset;
-      const weights=prism.yWeights;
-      const neutral=prism.neutral;
-      const neutralInv=prism.neutralInv;
-      const g=controlsGrade(), exp=Math.pow(2,Number($('exposure').value)||0);
-      const tone=Number($('toneMapper').value);
-      const aOut=tone===0?Math.max(Number($('anchorOut').value),.000001):tone===5?Math.max(Number($('psyAnchorOut').value),.000001):.000001;
-      const peak=Math.max(previewPeak(),aOut+.000001);
-      gl.useProgram(program);
-      const lutName=tone===3?($('acesRgc').value==='off'?'aces13-signed-no-rgc.bin':'aces13-signed.bin'):tone===4?'agx.bin':null;
-      if (lutName && !referenceLuts[lutName]) { loadReferenceLut(lutName); return; }
+  const referenceLutName=tone=>tone===3?($('acesRgc').value==='off'?'aces13-signed-no-rgc.bin':'aces13-signed.bin'):tone===4?'agx.bin':null;
+  const outputAnchor=tone=>tone===0?Math.max(Number($('anchorOut').value),.000001):tone===5?Math.max(Number($('psyAnchorOut').value),.000001):.000001;
+  function syncToneUniforms(tone,peak,exp) {
+      const lutName=referenceLutName(tone);
       gl.uniform1f(u.uWhiteClip,Math.max(.001,Number($('whiteClip').value)||100));
       gl.uniform1i(u.uShoulderMode,Number($('shoulderMode').value));
       gl.uniform1i(u.uToneMapper,tone); gl.uniform1f(u.uHableWhite,Math.max(.01,Number($('hableWhite').value)||11.2));
@@ -586,8 +572,11 @@
       gl.uniform3i(u.uPsychoMode,Number($('psyTarget').value),Number($('psyFit').value),Number($('psyConditioning').value));
       gl.uniformMatrix3fv(u.uToEGamut,false,mat(m3mul(inv3(rgb2xyz({r:[.8,.3177],g:[.18,.9],b:[.065,-.0805]},P709.w)),M709XYZ)));
       if(lutName) {gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_3D,referenceLuts[lutName]);gl.uniform1i(u.uReferenceLut,1);gl.activeTexture(gl.TEXTURE0);}
-      const sourceChoice=$('sourceGamut').value;
-      gl.uniformMatrix3fv(u.uSrc709,false,mat(sourceChoice==='auto'?autoSource.matrix:srcConversions[sourceChoice]));
+      gl.uniform3f(u.uCurve,peak,Math.max(1,Number($('compression').value)||1),exp);
+  }
+  function syncPrismUniforms(prism) {
+      const {inset,outset,yWeights:weights,neutral,neutralInv}=prism;
+      const g=controlsGrade();
       gl.uniformMatrix3fv(u.uInset,false,mat(inset));
       gl.uniformMatrix3fv(u.uOutset,false,mat(outset));
       gl.uniform1i(u.uContrastMode,$('contrastMode').value==='pow'?1:0);
@@ -597,7 +586,6 @@
       gl.uniform4f(u.uGrade0,g.saturation,g.highlightSat,g.dechroma,$('tonalLumBlend').checked?16:0);
       gl.uniform4f(u.uGrade1,g.anchorIn,g.anchorOut,g.contrast,g.flare);
       gl.uniform4f(u.uGrade2,g.highlightContrast,g.shadowContrast,g.highlights,g.shadows);
-      gl.uniform3f(u.uCurve,peak,Math.max(1,Number($('compression').value)||1),exp);
       const inputGamut=$('prismInputGamut').value;
       gl.uniform1i(u.uInputGamut,inputGamut==='off'?0:inputGamut==='cie'?1:2);
       gl.uniformMatrix3fv(u.uInputTarget,false,mat(inputGamut==='off'||inputGamut==='cie'?I3:inv3(srcConversions[inputGamut])));
@@ -606,6 +594,84 @@
       gl.uniform1i(u.uPrismGamut,prismGamut==='off'?0:1);
       gl.uniformMatrix3fv(u.uPrismTarget,false,mat(prismGamut==='off'?I3:inv3(srcConversions[prismGamut])));
       gl.uniformMatrix3fv(u.uTargetTo709,false,mat(prismGamut==='off'?I3:srcConversions[prismGamut]));
+  }
+
+  let probeInTex,probeOutTex,probeFbo,outBuf,probeWidth,probeHeight;
+  window.evalActiveToneMapperBatch=rgbList=>{
+    if(!hasFloatFbo || !rgbList || !rgbList.length) return null;
+    const tone=Number($('toneMapper').value),lutName=referenceLutName(tone);
+    if(lutName && !referenceLuts[lutName]) { loadReferenceLut(lutName); return null; }
+    const peak=lutName?1:Math.max(previewPeak(),outputAnchor(tone)+.000001);
+    const W=Math.min(rgbList.length,256),H=Math.ceil(rgbList.length/W);
+    const packed=new Float32Array(W*H*4);
+    rgbList.forEach((rgb,i)=>packed.set(rgb,i*4));
+    gl.useProgram(program);
+    gl.activeTexture(gl.TEXTURE0);
+    try {
+      if(!probeFbo) {
+        probeFbo=gl.createFramebuffer();
+        probeInTex=gl.createTexture();
+        probeOutTex=gl.createTexture();
+        for(const tex of [probeInTex,probeOutTex]) {
+          gl.bindTexture(gl.TEXTURE_2D,tex);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        }
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER,probeFbo);
+      if(W!==probeWidth || H!==probeHeight) {
+        gl.bindTexture(gl.TEXTURE_2D,probeOutTex);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,W,H,0,gl.RGBA,gl.FLOAT,null);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,probeOutTex,0);
+        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) return null;
+        outBuf=new Float32Array(W*H*4);
+        probeWidth=W;probeHeight=H;
+      }
+      gl.bindTexture(gl.TEXTURE_2D,probeInTex);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,W,H,0,gl.RGBA,gl.FLOAT,packed);
+      gl.viewport(0,0,W,H);
+      syncToneUniforms(tone,peak,1);
+      if(tone===0) syncPrismUniforms(buildPrism());
+      gl.uniformMatrix3fv(u.uSrc709,false,mat(I3));
+      gl.uniform1i(u.uGamutWarning,0);
+      gl.uniform1f(u.uSplit,0);
+      gl.uniform1i(u.uOutputLinear,1);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.readPixels(0,0,W,H,gl.RGBA,gl.FLOAT,outBuf);
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.viewport(0,0,cnv.width,cnv.height);
+    }
+    const result=new Float32Array(rgbList.length*3);
+    for(let i=0;i<rgbList.length;i++) {
+      // vUV flips Y, so the first input row is the last readback row.
+      const offset=((H-1-Math.floor(i/W))*W+i%W)*4;
+      result.set(outBuf.subarray(offset,offset+3),i*3);
+    }
+    return result;
+  };
+
+  let loaded=false;
+  let scheduled=false;
+  function render() {
+    scheduled=false;
+    if (!loaded) return;
+    try {
+      const prism=buildPrism();
+      validConfig(prism);
+      const exp=2**(Number($('exposure').value)||0),tone=Number($('toneMapper').value);
+      const lutName=referenceLutName(tone),aOut=outputAnchor(tone);
+      if(lutName && !referenceLuts[lutName]) { loadReferenceLut(lutName); return; }
+      const peak=lutName?1:Math.max(previewPeak(),aOut+.000001);
+      gl.useProgram(program);
+      syncToneUniforms(tone,peak,exp);
+      syncPrismUniforms(prism);
+      const sourceChoice=$('sourceGamut').value;
+      gl.uniformMatrix3fv(u.uSrc709,false,mat(sourceChoice==='auto'?autoSource.matrix:srcConversions[sourceChoice]));
       const warningGamut=$('gamutWarning').value;
       gl.uniform1i(u.uGamutWarning,warningGamut==='off'?0:1);
       gl.uniformMatrix3fv(u.uGamutMatrix,false,mat(warningGamut==='off'?I3:inv3(srcConversions[warningGamut])));
@@ -624,6 +690,7 @@
     } catch(e) { if(hdr) sdrFallback('HDR output failed: '+e.message+' SDR output restored.'); else status.textContent='Preview update error: '+e.message; console.error(e); }
   }
   window.updatePrismPreview=()=>{ if (!scheduled) { scheduled=true; requestAnimationFrame(render); } };
+  if(window.refreshInspector) window.refreshInspector();
 
   const builtins=[
     {name:'BT.709 primary flight gradient',url:'images/Prism_Primary_Flight_Gradient_BT709.exr'},
