@@ -116,6 +116,44 @@ const AXIS_MIXES={r:[1,0,0],g:[0,1,0],b:[0,0,1],y:[1,1,0],c:[0,1,1],m:[1,0,1]};
 const AXIS_COLORS={r:'#ff6262',g:'#62e887',b:'#6d8fff',y:'#f4db4c',c:'#4de3d2',m:'#ed54bf'};
 function axisGeometry(matrix){const xyz={r:[matrix[0],matrix[3],matrix[6]],g:[matrix[1],matrix[4],matrix[7]],b:[matrix[2],matrix[5],matrix[8]]};for(const k of ['y','c','m']){const mix=AXIS_MIXES[k];xyz[k]=[0,1,2].map(i=>xyz.r[i]*mix[0]+xyz.g[i]*mix[1]+xyz.b[i]*mix[2])}return {xyz,xy:Object.fromEntries(Object.entries(xyz).map(([k,v])=>[k,xyzToXy(v)]))}}
 let importedInset=null;
+function resolveBlowoutInset(low,mid,high,blowout){
+ const b=clamp(blowout,0,1);
+ if(b===.5)return mid;
+ const t=b*2;
+ const [from,to,weight]=b<.5?[low,mid,t*t]:[mid,high,t-1];
+ return from.map((v,i)=>v*(1-weight)+to[i]*weight);
+}
+
+let blowoutTripletCache=null;
+function deriveBlowoutTriplet(mode,baseInset,strength,flightTargets){
+ const key=JSON.stringify([mode,baseInset,flightTargets,strength]);
+ if(blowoutTripletCache?.key===key)return blowoutTripletCache.triplet;
+ let insetLow,insetMid,insetHigh;
+ if(mode==='flight'&&flightTargets){
+  const solve=attenuate=>solveFlightInset({
+   gamut:flightTargets.gamut,
+   axes:Object.fromEntries(FLIGHT_KEYS.map(k=>{
+    const axis=flightTargets.axes[k];
+    return [k,{...axis,attenPct:attenuate(axis.attenPct)}];
+   })),
+  },FLIGHT_REF_SHOULDER);
+  insetMid=mat3Pow(solveFlightInset(flightTargets,FLIGHT_REF_SHOULDER),strength);
+  insetLow=mat3Pow(solve(a=>Math.max(5,Math.min(a,a*.45))),strength);
+  insetHigh=mat3Pow(solve(a=>Math.min(90,Math.max(a,a+(90-a)*.65))),strength);
+ }else{
+  insetMid=mat3Pow(baseInset,strength);
+  const power=exponent=>{
+   const matrix=mat3Pow(insetMid,exponent);
+   return Math.abs(det3(matrix))>=1e-7?matrix:insetMid;
+  };
+  insetLow=power(.45);
+  insetHigh=power(1.45);
+ }
+ const triplet={insetLow,insetMid,insetHigh};
+ blowoutTripletCache={key,triplet};
+ return triplet;
+}
+
 function buildPrism(mode=$('authorMode').value,override=importedInset){
  const c=controlsPrimary(),fixedReference=Boolean(override)||mode==='flight';
  const gamut=override?'imported':mode==='flight'?$('flightGamut').value:c.gamut;
@@ -127,11 +165,10 @@ function buildPrism(mode=$('authorMode').value,override=importedInset){
  const w=safeWhite.point;
  const reference=fixedReference&&base===P709?M709XYZ:rgb2xyz(base,w),referenceAxes=axisGeometry(reference);
  const flightTo709=mode==='flight'&&!override?inv3(bt709ToGamut(gamut)):I3;
- let inset,authored;
+ let triplet,authored;
  if(fixedReference){
-  const baseInset=override||solveFlightInset(readFlightTargets(),FLIGHT_REF_SHOULDER);
-  inset=mat3Pow(baseInset,c.strength);
-  authored=m3mul(m3mul(reference,inset),flightTo709);
+  triplet=deriveBlowoutTriplet(mode,override,c.strength,override?null:readFlightTargets());
+  authored=m3mul(m3mul(reference,triplet.insetMid),flightTo709);
  }else{
   const maxReach=extendedReach?2:1,uv=xyToUPrimeVPrime(w);
   const xy=Object.fromEntries(FLIGHT_KEYS.map(k=>{
@@ -144,15 +181,17 @@ function buildPrism(mode=$('authorMode').value,override=importedInset){
    FLIGHT_KEYS.every(k=>c[k+'Reach']===1&&c[k+'Hue']===0);
   const primaryXYZ=neutralGeometry?reference:rgb2xyz(xy,w);
   const baseInset=neutralGeometry?t709r:m3mul(m3mul(x2r,primaryXYZ),t709r);
-  inset=mat3Pow(baseInset,c.strength);
-  authored=c.strength===1?primaryXYZ:m3mul(m3mul(reference,inset),inv3(t709r));
+  triplet=deriveBlowoutTriplet(mode,baseInset,c.strength,null);
+  authored=c.strength===1?primaryXYZ:m3mul(m3mul(reference,triplet.insetMid),inv3(t709r));
  }
+ const {insetLow,insetMid,insetHigh}=triplet;
+ const inset=resolveBlowoutInset(insetLow,insetMid,insetHigh,+$('dechroma').value);
  const formationTo709=inv3(inset),outset=formationTo709;
  const axes=axisGeometry(authored);
  const effectiveXY={r:axes.xy.r,g:axes.xy.g,b:axes.xy.b};
  const yWeights=m3mul(M709XYZ,formationTo709).slice(3,6);
  const neutral=m3v(inset,fixedReference?[1,1,1]:m3v(MXYZ709,xyToXYZ(...w))),neutralInv=1/(neutral.reduce((s,v,i)=>s+v*yWeights[i],0)||1);
- return {xy:effectiveXY,base,white:w,requestedWhite:requested,whiteConstrained:safeWhite.changed,inset,outset,formationTo709,yWeights,neutral,neutralInv,unbounded:extendedReach,gamut,axes,referenceAxes,referenceXYZ:reference,authoredXYZ:authored,flightTo709};
+ return {xy:effectiveXY,base,white:w,requestedWhite:requested,whiteConstrained:safeWhite.changed,...triplet,inset,outset,formationTo709,yWeights,neutral,neutralInv,unbounded:extendedReach,gamut,axes,referenceAxes,referenceXYZ:reference,authoredXYZ:authored,flightTo709};
 }
 
 const FLIGHT_REF_SHOULDER={peak:1,anchorOut:.18,comp:1.5,clip:100,mode:'1'};
@@ -413,8 +452,8 @@ function cloneToNextSlot(){
 window.selectPrimarySlot=selectPrimarySlot;
 window.getActivePrimarySlot=()=>activePrimarySlot;
 window.getPrimarySlots=()=>structuredClone(primarySlots);
-function resetGrade(){const values={saturation:1,highlightSat:1,dechroma:0,anchorIn:.18,anchorOut:.18,contrast:1,deepShadowV2:0,highlightContrast:1,shadowContrast:1,highlights:1,shadows:1};for(const [id,val] of Object.entries(values))$(id).value=val;$('contrastMode').value='pow';syncAllNumbers();updateAll()}
-const recommendedCurve={saturation:1,highlightSat:1,dechroma:0,highlights:1,highlightContrast:1,contrast:1.075,shadowContrast:.56,shadows:.72,deepShadowV2:0,anchorIn:.18,anchorOut:.175};
+function resetGrade(){const values={saturation:1,highlightSat:1,dechroma:.5,anchorIn:.18,anchorOut:.18,contrast:1,deepShadowV2:0,highlightContrast:1,shadowContrast:1,highlights:1,shadows:1};for(const [id,val] of Object.entries(values))$(id).value=val;$('contrastMode').value='pow';syncAllNumbers();updateAll()}
+const recommendedCurve={saturation:1,highlightSat:1,dechroma:.5,highlights:1,highlightContrast:1,contrast:1.075,shadowContrast:.56,shadows:.72,deepShadowV2:0,anchorIn:.18,anchorOut:.175};
 function applyRecommendedCurve(){for(const [id,value] of Object.entries(recommendedCurve))$(id).value=value;$('contrastMode').value='pow';syncAllNumbers();updateAll()}
 function resetAllTuning(){
  const authorMode=$('authorMode').value,gamut=$('authorGamut').value,flightGamut=$('flightGamut').value,white=$('whitePreset').value,temperature=$('temperature').value,tint=$('tint').value;
@@ -667,7 +706,7 @@ function drawSweepXray(p){
 }
 function cinfinityShoulder(x,peak,anchor,compression,whiteClip){const magnitude=Math.abs(x),clip=Math.max(whiteClip,peak+Math.max(peak*1e-6,1e-6));if(magnitude<=anchor)return x;if(magnitude>=clip)return Math.sign(x)*peak;const range=peak-anchor,clipRange=clip-anchor,d=magnitude-anchor,inv=range*(clipRange-d)/((clip-peak)*d),weight=2**(-inv/compression),denom=weight+inv,transition=denom>0?(d/clipRange)*(weight/denom):1;return Math.sign(x)*(magnitude+(peak-clip)*transition)}
 function smoothInfinite(t){if(t<=0)return 0;if(t>=1)return 1;return 1/(1+2**((1-2*t)/(t*(1-t))))}
-function reinhardShoulder(x,peak,anchor,whiteClip){const magnitude=Math.abs(x),clip=Math.max(whiteClip,peak+Math.max(peak*1e-6,1e-6));if(magnitude<=anchor)return x;if(magnitude>=clip)return Math.sign(x)*peak;const range=peak-anchor,L=clip-anchor,d=magnitude-anchor,t=d/L,softplus=x=>Math.max(x,0)+Math.log1p(Math.exp(-Math.abs(x))),q=Math.LN2*(2*t-1)/(t*(1-t)),logWarp=Math.log(d/range)+softplus(q),reinhard=-range*Math.expm1(-softplus(logWarp)),start=smoothInfinite(d/Math.min(range/16,L*.25));return Math.sign(x)*(anchor+d+(reinhard-d)*start)}
+function reinhardShoulder(x,peak,anchor,whiteClip){const magnitude=Math.abs(x),clip=Math.max(whiteClip,peak+Math.max(peak*1e-6,1e-6));if(magnitude<=anchor)return x;if(magnitude>=clip)return Math.sign(x)*peak;const range=peak-anchor,L=clip-anchor,d=magnitude-anchor,t=d/L,softplus=x=>Math.max(x,0)+Math.log1p(Math.exp(-Math.abs(x))),q=Math.LN2*(2*t-1)/(t*(1-t)),logWarp=Math.log(d/range)+softplus(q),logBase=softplus(logWarp),reinhard=range*(1-Math.exp(-logBase)),start=smoothInfinite(d/Math.min(range/16,L*.25));return Math.sign(x)*(anchor+d+(reinhard-d)*start)}
 function selectedShoulder(x,peak,anchor,compression,clip,mode=$('shoulderMode').value){return mode==='1'?reinhardShoulder(x,peak,anchor,clip):cinfinityShoulder(x,peak,anchor,compression,clip)}
 // Scalar port of the preview shader's tonal grading; x is a working-space channel.
 function curveTonalGrade(x,g,mode){
@@ -705,7 +744,7 @@ function drawCurve(){
  const c=$('curve'),ctx=c.getContext('2d'),W=c.width,H=c.height;
  const left=70,right=28,top=48,bottom=65,pw=W-left-right,ph=H-top-bottom;
  ctx.fillStyle='#0b0d10';ctx.fillRect(0,0,W,H);
- const prism=isPrismTone(),g=controlsGrade(),mode=$('contrastMode').value,anchor=Math.max(0,g.anchorOut),peak=prism?Math.max(Math.max(g.anchorOut,1e-6)+1e-6,previewPeak()):activeTonePeak(),comp=Math.max(1,+$('compression').value||1),clip=Math.max(.001,Number($('whiteClip').value)||100),ev=+$('exposure').value||0,exposure=2**ev;
+ const prism=isPrismTone(),g=controlsGrade(),mode=$('contrastMode').value,anchor=Math.max(0,g.anchorOut),peak=prism?Math.max(Math.max(g.anchorOut,1e-6)+1e-6,previewPeak()):activeTonePeak(),comp=Math.max(1,+$('compression').value||1),clip=Math.max(.001,Number($('whiteClip').value)||100),shoulderMode=$('shoulderMode').value,ev=+$('exposure').value||0,exposure=2**ev;
  const center=prism?Math.max(g.anchorIn,1e-6):.18,minStop=-10,maxStop=Math.max(8,Math.ceil(Math.log2((prism?Math.max(peak*4,g.anchorIn*30,clip):peak*4)/(exposure*center))));
  let samples,output,my=Math.max(1,peak*1.1);
  if(!prism){
@@ -724,8 +763,8 @@ function drawCurve(){
  const draw=(color,dash,fn,width)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.beginPath();let started=false;for(let i=0;i<=1400;i++){const x=center*2**(minStop+(maxStop-minStop)*i/1400),y=fn(x);if(!Number.isFinite(y)){started=false;continue}const q=map(x,y);if(started)ctx.lineTo(...q);else{ctx.moveTo(...q);started=true}}ctx.stroke()};
  draw('#69727e',[6,6],x=>x,1.3);
  if(prism){
- draw('#ffd59a',[8,6],x=>selectedShoulder(x*exposure,peak,anchor,comp,clip),1.8);
- draw('#eef1f4',[],x=>selectedShoulder(curveTonalGrade(x*exposure,g,mode),peak,anchor,comp,clip),2.6);
+ draw('#ffd59a',[8,6],x=>selectedShoulder(x*exposure,peak,anchor,comp,clip,shoulderMode),1.8);
+ draw('#eef1f4',[],x=>selectedShoulder(curveTonalGrade(x*exposure,g,mode),peak,anchor,comp,clip,shoulderMode),2.6);
  }else{
   ctx.strokeStyle='#eef1f4';ctx.lineWidth=2.6;ctx.setLineDash([]);ctx.beginPath();
   samples.forEach((x,i)=>i?ctx.lineTo(...map(x,output[i])):ctx.moveTo(...map(x,output[i])));
@@ -736,7 +775,27 @@ function drawCurve(){
 }
 const smootherstep=x=>x*x*x*(x*(x*6-15)+10);
 const PRISM_Y_ROLLOFF_STOPS=2.75*Math.log2(10);
-function drawPurityPlot(){const c=$('purityPlot'),ctx=c.getContext('2d'),W=c.width,H=c.height,pad=52;ctx.fillStyle='#0b0d10';ctx.fillRect(0,0,W,H);const g=controlsGrade(),ratio=Math.max(previewPeak()/Math.max(g.anchorOut,1e-6),1e-6),maxStops=Math.max(12,PRISM_Y_ROLLOFF_STOPS),map=(x,y)=>[pad+x/maxStops*(W-2*pad),H-pad-y/scaleMax*(H-2*pad)],peakAvailability=1/(1+ratio),rolloff=s=>smootherstep(clamp(s/PRISM_Y_ROLLOFF_STOPS,0,1)),highlightScale=s=>{const r=rolloff(s),h=r*r*(.5*r+.5);return g.saturation*(1+(g.highlightSat-1)*h*(2/3))},blowoutAvailability=s=>1-g.dechroma*rolloff(s)*(1-peakAvailability),scaleMax=Math.max(2.2,g.saturation*Math.max(1,1+(g.highlightSat-1)*(2/3)));for(let i=0;i<=8;i++){const x=pad+(W-2*pad)*i/8;ctx.strokeStyle='#2b3037';ctx.beginPath();ctx.moveTo(x,pad);ctx.lineTo(x,H-pad);ctx.stroke()}for(const [color,fn,dash] of [['#ffd59a',highlightScale,[]],['#88d8b0',blowoutAvailability,[8,6]],['#84a8ff',s=>highlightScale(s)*blowoutAvailability(s),[]]]){ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.setLineDash(dash);ctx.beginPath();for(let i=0;i<=1000;i++){const q=map(i*maxStops/1000,fn(i*maxStops/1000));i?ctx.lineTo(...q):ctx.moveTo(...q)}ctx.stroke()}ctx.setLineDash([]);ctx.fillStyle='#9ca6b2';ctx.font='20px system-ui';ctx.fillText('Prism XYZ Y · highlight and blowout strength relative to anchor',16,22)}
+function drawPurityPlot(){
+ const c=$('purityPlot'),ctx=c.getContext('2d'),W=c.width,H=c.height,pad=52,g=controlsGrade();
+ const maxStops=Math.max(12,PRISM_Y_ROLLOFF_STOPS),scaleMax=Math.max(2.2,g.saturation*Math.max(1,1+(g.highlightSat-1)*(2/3)));
+ const highlightScale=s=>{
+  const r=smootherstep(clamp(s/PRISM_Y_ROLLOFF_STOPS,0,1)),h=r*r*(.5*r+.5);
+  return g.saturation*(1+(g.highlightSat-1)*h*(2/3));
+ };
+ ctx.fillStyle='#0b0d10';ctx.fillRect(0,0,W,H);
+ for(let i=0;i<=8;i++){
+  const x=pad+(W-2*pad)*i/8;
+  ctx.strokeStyle='#2b3037';ctx.beginPath();ctx.moveTo(x,pad);ctx.lineTo(x,H-pad);ctx.stroke();
+ }
+ ctx.strokeStyle='#ffd59a';ctx.lineWidth=2.2;ctx.beginPath();
+ for(let i=0;i<=1000;i++){
+  const x=pad+i/1000*(W-2*pad),y=H-pad-highlightScale(i*maxStops/1000)/scaleMax*(H-2*pad);
+  i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+ }
+ ctx.stroke();
+ ctx.fillStyle='#9ca6b2';ctx.font='20px system-ui';
+ ctx.fillText('Prism XYZ Y highlight saturation relative to anchor',16,22);
+}
 function fmtM(m){return [0,1,2].map(r=>'  '+m.slice(r*3,r*3+3).map(v=>(v>=0?' ':'')+v.toFixed(9)+'f').join(', ')).join(',\n')}
 const signedHue=degrees=>(degrees>=0?'+':'')+degrees.toFixed(1)+'°';
 function updateVisualSummary(p,flights,goldilocks){
@@ -814,8 +873,8 @@ function updateDiagnostics(p,flights,goldilocks){
 }
 
 const PRISM_TOOL_URL = 'https://oopydoopy.github.io/Prism-Primary-Tool/';
-const WEB_BUILDER_VERSION = '1.0.0';
-const PRISM_HLSL_VERSION = '1.0.0';
+const WEB_BUILDER_VERSION = '1.1.0';
+const PRISM_HLSL_VERSION = '1.1.0';
 if($('versionFooter'))$('versionFooter').textContent='Prism Web Builder v'+WEB_BUILDER_VERSION+' · Prism HLSL v'+PRISM_HLSL_VERSION;
 function formatAuthoringSummary(p){
  if(importedInset)return 'Mode: Imported 3x3 inset matrix (strength='+$('strength').value+')';
@@ -830,11 +889,18 @@ function updateHlsl(p,flights,goldilocks){
 // ${formatAuthoringSummary(p)}
 // Prism ${importedInset?'Imported matrix':modes[$('authorMode').value]} authoring
 // Boundary toe margin ${goldilocks.toe.toFixed(2)}%. Peak guard ${goldilocks.guard.toFixed(2)}%. Matrix condition ${(maxRowSum(p.inset)*maxRowSum(p.outset)).toFixed(3)}. Oklab +4 EV hue drift ${drift}`;
- $('matrixText').textContent=`${header}\n// Reference: ${p.gamut}, white xy: ${p.white.map(x=>x.toFixed(8)).join(', ')}\n// Pre-tone formation (BT.709 → formation)\nstatic const float3x3 PRISM_INSET = {\n${fmtM(p.inset)}\n};\n\n// Inset working RGB → XYZ (inverse inset, then BT.709 → XYZ)\nstatic const float3x3 PRISM_INSET_TO_XYZ = {\n${fmtM(m3mul(M709XYZ,p.formationTo709))}\n};\n\n// Post-tone formation (formation → BT.709)\nstatic const float3x3 PRISM_OUTSET = {\n${fmtM(p.outset)}\n};\n\n// XYZ Y weights (formation basis): ${p.yWeights.map(v=>v.toFixed(9)).join(', ')}\n// Neutral axis: ${p.neutral.map(v=>v.toFixed(9)).join(', ')}\n// 1 / neutral XYZ Y: ${p.neutralInv.toFixed(9)}\n// Prism grading: ${Object.entries({saturation:g.saturation,highlight_saturation:g.highlightSat,blowout:g.dechroma,anchor_in:g.anchorIn,anchor_out:g.anchorOut,contrast:g.contrast,deep_shadow:g.flare,highlight_definition:g.highlightContrast,shadow_softness:g.shadowContrast,highlight_intensity:g.highlights,shadow_brightness:g.shadows}).map(([k,v])=>k+'='+v).join(', ')}\n// contrast function=${$('contrastMode').value}\n// Peak=${previewPeak().toFixed(6)} (relative to diffuse white), compression=${$('compression').value}, white clip=${$('whiteClip').value}`}
+ $('matrixText').textContent=`${header}\n${formatBlowoutMacros(p).join('\n')}\n\n// Reference: ${p.gamut}, white xy: ${p.white.map(x=>x.toFixed(8)).join(', ')}\n// Pre-tone formation (BT.709 → formation)\nstatic const float3x3 PRISM_INSET = {\n${fmtM(p.inset)}\n};\n\n// Inset working RGB → XYZ (inverse inset, then BT.709 → XYZ)\nstatic const float3x3 PRISM_INSET_TO_XYZ = {\n${fmtM(m3mul(M709XYZ,p.formationTo709))}\n};\n\n// Post-tone formation (formation → BT.709)\nstatic const float3x3 PRISM_OUTSET = {\n${fmtM(p.outset)}\n};\n\n// XYZ Y weights (formation basis): ${p.yWeights.map(v=>v.toFixed(9)).join(', ')}\n// Neutral axis: ${p.neutral.map(v=>v.toFixed(9)).join(', ')}\n// 1 / neutral XYZ Y: ${p.neutralInv.toFixed(9)}\n// Prism grading: ${Object.entries({saturation:g.saturation,highlight_saturation:g.highlightSat,attenuation:g.dechroma,anchor_in:g.anchorIn,anchor_out:g.anchorOut,contrast:g.contrast,deep_shadow:g.flare,highlight_definition:g.highlightContrast,shadow_softness:g.shadowContrast,highlight_intensity:g.highlights,shadow_brightness:g.shadows}).map(([k,v])=>k+'='+v).join(', ')}\n// contrast function=${$('contrastMode').value}\n// Peak=${previewPeak().toFixed(6)} (relative to diffuse white), compression=${$('compression').value}, white clip=${$('whiteClip').value}`}
 function formatHlslMacro(name,m){
  const continuation=' '+String.fromCharCode(92)+'\n';
  return '#define '+name+' float3x3('+continuation+
   fmtM(m).split('\n').join(continuation)+')';
+}
+function formatBlowoutMacros(p){
+ return [
+  formatHlslMacro('PRISM_DEFAULT_INSET_LOW',p.insetLow),
+  formatHlslMacro('PRISM_DEFAULT_INSET_MID',p.insetMid),
+  formatHlslMacro('PRISM_DEFAULT_INSET_HIGH',p.insetHigh),
+ ];
 }
 function buildDynamicHlsl(templateText,p,flights,goldilocks){
  const marker=/^\/\/ PRISM_MATRICES_BEGIN\r?\n[\s\S]*?^\/\/ PRISM_MATRICES_END(?=\r?$)/m;
@@ -845,9 +911,7 @@ function buildDynamicHlsl(templateText,p,flights,goldilocks){
   '// Generated by Prism Primary Tool v'+WEB_BUILDER_VERSION+': '+PRISM_TOOL_URL,
   '// '+formatAuthoringSummary(p),
   '// Boundary toe margin '+goldilocks.toe.toFixed(2)+'%. Oklab +4 EV hue drift: '+drift+'.',
-  formatHlslMacro('PRISM_DEFAULT_INSET',p.inset),
-  formatHlslMacro('PRISM_DEFAULT_OUTSET',p.outset),
-  formatHlslMacro('PRISM_DEFAULT_INSET_TO_XYZ',m3mul(M709XYZ,p.formationTo709)),
+  ...formatBlowoutMacros(p),
   '// PRISM_MATRICES_END'
  ].join('\n');
  return templateText.replace(marker,match=>match.includes('\r\n')?block.replace(/\n/g,'\r\n'):block);
@@ -956,7 +1020,7 @@ function updateAll(){
 window.refreshInspector=()=>{if(!isPrismTone())updateAll()};
 bindPairs();syncAllNumbers();
 // Reset each slider through its normal input handler so paired fields and plots stay in sync.
-const neutralSliderValues={strength:1,basisScale:1,globalReach:1,globalHue:0,rReach:1,rHue:0,gReach:1,gHue:0,bReach:1,bHue:0,saturation:1,highlightSat:1,dechroma:0,highlights:1,highlightContrast:1,contrast:1,shadowContrast:1,shadows:1,deepShadowV2:0,anchorIn:.18,anchorOut:.18};
+const neutralSliderValues={strength:1,basisScale:1,globalReach:1,globalHue:0,rReach:1,rHue:0,gReach:1,gHue:0,bReach:1,bHue:0,saturation:1,highlightSat:1,dechroma:.5,highlights:1,highlightContrast:1,contrast:1,shadowContrast:1,shadows:1,deepShadowV2:0,anchorIn:.18,anchorOut:.18};
 for(const slider of document.querySelectorAll('input[type="range"]')) {
  const button=document.createElement('button'); button.type='button'; button.className='resetSlider'; button.textContent='↺';
  const label=slider.labels?.[0]?.textContent?.trim() || slider.closest('label')?.textContent?.trim() || slider.id;
@@ -1001,7 +1065,7 @@ function makePrismDiagEvaluator(p){
  const target=gamut==='off'?I3:bt709ToGamut(gamut),inverse=inv3(target);
  const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,k)=>a.map(v=>v*k),y=a=>a.reduce((v,x,i)=>v+x*p.yWeights[i],0),neutral=v=>mul(p.neutral,v*p.neutralInv),project=a=>m3v(target,m3v(p.outset,a));
  const anchorLum=Math.max(y([g.anchorIn,g.anchorIn,g.anchorIn]),1e-9);
- const availabilityAtPeak=1+peak/Math.max(g.anchorOut,1e-9);
+
  const outside=v=>v< -1e-7||v>peak+1e-7;
  return function evalFn(rgb){
   let c=m3v(p.inset,rgb),guardPct=0,clipped=false;
@@ -1016,8 +1080,7 @@ function makePrismDiagEvaluator(p){
    guardPct=100*(1-scale);
    c=add(safe,mul(sub(shoulderedRgb,safe),scale));
   }else c=shoulderedRgb;
-  const strength=clamp(g.dechroma*rolloff,0,1),availability=1-strength+strength/availabilityAtPeak;
-  let amount=g.saturation*(1+(g.highlightSat-1)*rolloff*rolloff*(.5*rolloff+.5)*2/3)*availability;
+  let amount=g.saturation*(1+(g.highlightSat-1)*rolloff*rolloff*(.5*rolloff+.5)*2/3);
   if(Math.abs(amount-1)>=1e-5){
    const n=neutral(y(c)),direction=sub(c,n);
    if(amount>1&&n.every(v=>v>=0)){let boundary=1e30;for(let i=0;i<3;i++)if(direction[i]<0)boundary=Math.min(boundary,n[i]/-direction[i]);if(boundary<1e29){const h=Math.max(boundary-1,0),inc=amount-1;amount=1+(h>0?h*inc/Math.hypot(inc,h):0)}}

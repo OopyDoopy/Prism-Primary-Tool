@@ -1,7 +1,7 @@
 /* Browser-local settings. Versioned cookie fields use stable element IDs. */
 (() => {
   'use strict';
-  const key='prism_settings_v2';
+  const key='prism_settings_v3';
   const status=document.getElementById('settingsStatus');
   const controls=[...document.querySelectorAll('input[id],select[id]')].filter(el=>el.id!=='exrSelect');
   const pairedRange=id=>id.endsWith('N')&&ALL_PAIRS.includes(id.slice(0,-1))?id.slice(0,-1):null;
@@ -14,7 +14,7 @@
       const entry=document.cookie.split('; ').find(c=>c.startsWith(key+'='));
       if(!entry)return null;
       const result=decode(entry.slice(key.length+1));
-      return result && result.version===2 && result.controls && typeof result.controls==='object'?result:null;
+      return result && result.version===3 && result.controls && typeof result.controls==='object'?result:null;
     } catch(e) {fail('Saved settings could not be read; using defaults.');return null;}
   }
   function restore(){
@@ -58,7 +58,7 @@
       const select=document.getElementById('exrSelect');
       if(select.dataset.loaded==='true')savedImage=select.value;
       const inspectorTab=typeof getInspectorTab==='function'?getInspectorTab():'oklab';
-      const value=encode({version:2,controls:values,image:savedImage,inspectorTab});
+      const value=encode({version:3,controls:values,image:savedImage,inspectorTab});
       if(value.length>3800)throw Error('Settings exceed the browser cookie size limit.');
       document.cookie=key+'='+value+'; Max-Age=31536000; Path=/; SameSite=Lax';
       if(!document.cookie.split('; ').some(c=>c.startsWith(key+'='+value)))throw Error('Cookies are blocked.');

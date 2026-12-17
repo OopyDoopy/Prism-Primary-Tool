@@ -32,7 +32,7 @@
   uniform mat3 uInputTargetTo709;
   uniform vec3 uYWeights, uNeutral;
   uniform float uNeutralInvY;
-  uniform vec4 uGrade0; // saturation, highlight saturation, blowout, gamut expansion guard
+  uniform vec4 uGrade0; // saturation, highlight saturation, reserved, gamut expansion guard
   uniform vec4 uGrade1; // anchor in, anchor out, contrast, deep shadow
   uniform vec4 uGrade2; // highlight definition, shadow softness, highlight intensity, shadow brightness
   uniform int uToneMapper;
@@ -179,9 +179,7 @@
     return 1.0+(uGrade0.y-1.0)*highlightRolloff*(2.0/3.0);
   }
   vec3 prismChromaAfter(vec3 rendered, float rolloff) {
-    float strength=clamp(uGrade0.z*rolloff,0.0,1.0);
-    float availability=mix(1.0,1.0/(1.0+uCurve.x/max(uGrade1.y,E)),strength);
-    float amount=uGrade0.x*prismYHighlightSatScale(rolloff)*availability;
+    float amount=uGrade0.x*prismYHighlightSatScale(rolloff);
     if(abs(amount-1.0)<0.00001) return rendered;
     // Grade in formation RGB. Project the ray into the target only for the hull test.
     vec3 neutral=yNeutral(xyzY(rendered));
@@ -583,7 +581,7 @@
       gl.uniform3fv(u.uYWeights,new Float32Array(weights));
       gl.uniform3fv(u.uNeutral,new Float32Array(neutral));
       gl.uniform1f(u.uNeutralInvY,neutralInv);
-      gl.uniform4f(u.uGrade0,g.saturation,g.highlightSat,g.dechroma,$('tonalLumBlend').checked?16:0);
+      gl.uniform4f(u.uGrade0,g.saturation,g.highlightSat,0,$('tonalLumBlend').checked?16:0);
       gl.uniform4f(u.uGrade1,g.anchorIn,g.anchorOut,g.contrast,g.flare);
       gl.uniform4f(u.uGrade2,g.highlightContrast,g.shadowContrast,g.highlights,g.shadows);
       const inputGamut=$('prismInputGamut').value;

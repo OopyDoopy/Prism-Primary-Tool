@@ -273,10 +273,12 @@ pre{
     <div class="selectorRow"><label>Output gamut target<select id="prismGamut"><option value="off">Off</option><option value="bt709" selected>BT.709</option><option value="p3">Display P3</option><option value="bt2020">BT.2020</option></select></label></div>
     <div class="selectorRow" style="margin-top:8px"><label>Contrast function<select id="contrastMode"><option value="anchored">Anchored C∞ tonal grading</option><option value="pow" selected>POW contrast (sign-preserving)</option></select></label></div>
     <label class="checkRow" style="margin-top:8px" title="Smoothly dampens per-channel tonal expansion toward luminance scaling (f(Y)/Y) in formation space when approaching the target gamut floor."><input id="tonalLumBlend" type="checkbox" checked> Gamut expansion guard</label>
+    <div class="controlGroup"><h3>Attenuation</h3>
+      <div class="controlRow" title="Adjusts the primaries, predominantly altering highlight desaturation"><label for="dechroma">Attenuation</label><input id="dechroma" type="range" min="0" max="1" step="0.0025" value="0.5"><input id="dechromaN" type="number" min="0" max="1" step="0.0025" value="0.5"></div>
+    </div>
     <div class="controlGroup">
       <div class="controlRow"><label for="saturation">Saturation</label><input id="saturation" type="range" min="0" max="2" step="0.0025" value="1"><input id="saturationN" type="number" min="0" max="8" step="0.0025" value="1"></div>
       <div class="controlRow"><label for="highlightSat">Highlight sat.</label><input id="highlightSat" type="range" min="0" max="2" step="0.0025" value="1"><input id="highlightSatN" type="number" min="0" max="8" step="0.0025" value="1"></div>
-      <div class="controlRow"><label for="dechroma">Blowout / dechroma</label><input id="dechroma" type="range" min="0" max="1" step="0.0025" value="0"><input id="dechromaN" type="number" min="0" max="1" step="0.0025" value="0"></div>
 
     </div>
 
@@ -379,12 +381,11 @@ pre{
           <canvas id="curve" width="1100" height="500" aria-label="Per-channel tonal grading and shoulder curve"></canvas>
           <div class="plotLegend"><span class="legendLine"><i></i><span id="toneCurveLegend">Exposure + grading + shoulder</span></span><span class="legendLine prismOnly"><i class="gold"></i>Exposure + shoulder</span><span class="legendLine"><i class="dash"></i>Identity</span></div>
           <div class="prismOnly">
-            <h3>Prism Y purity / blowout response</h3>
+            <h3>Prism Y purity response</h3>
             <canvas id="purityPlot" width="1100" height="500"></canvas>
             <div class="plotLegend">
               <span class="legendLine"><i class="gold"></i>Purity scale (sat × highlight sat)</span>
-              <span class="legendLine"><i class="green"></i>Blowout availability</span>
-              <span class="legendLine"><i class="blue"></i>Total chroma scale</span>
+
             </div>
           </div>
         </section>
@@ -424,11 +425,11 @@ pre{
   </div>
 </section>
 </main>
-<footer class="pageFooter" id="versionFooter">Prism Web Builder v1.0.0 · Prism HLSL v1.0.0</footer>
+<footer class="pageFooter" id="versionFooter">Prism Web Builder v1.1.0 · Prism HLSL v1.1.0</footer>
 
-<script src="authoring.js?v=1.0.0"></script>
-<script src="settings.js?v=1.0.0"></script>
+<script src="authoring.js?v=1.1.0"></script>
+<script src="settings.js?v=1.1.0"></script>
 <script src="tonemap.generated.js"></script>
-<script src="preview.js?v=1.0.0"></script>
+<script src="preview.js?v=1.1.0"></script>
 </body>
 </html>
