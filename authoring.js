@@ -246,33 +246,40 @@ function solveFlightInset(targets,shoulderParams){
   return toGamut;
  }
  const matrix=([a,b,c,d,e,f])=>[1-a-b,a,b,c,1-c-d,d,e,f,1-e-f];
- const hinge=x=>x>0?x*x/(x+.1):0;
+ const project=t=>{
+  const u=t.map(v=>Math.max(0,v));
+  for(let i=0;i<6;i+=2){const sum=u[i]+u[i+1];if(sum>.65){u[i]*=.65/sum;u[i+1]*=.65/sum}}
+  return u;
+ };
  function evaluate(theta){
   const formation=matrix(theta);
-  if(!formation.every(Number.isFinite)||det3(formation)<1e-4)return null;
+  if(!formation.every(Number.isFinite)||formation.some(v=>v< -1e-9)||det3(formation)<1e-4)return null;
   const inset=m3mul(formation,toGamut),outset=m3mul(to709,inv3(formation)),p={inset,outset};
   const residuals=FLIGHT_KEYS.flatMap(k=>{
    const axis=axes709[k],m=flightMetrics(axis,flightSample(p,axis,4,shoulderParams).lab,shoulderParams.peak),t=targets.axes[k];
    return [m.attenPct-t.attenPct,wrapDeg(m.hueDriftDeg-t.hueDriftDeg)];
   });
-  residuals.push(...[0,4,8].map(i=>10*hinge(.35-formation[i])));
   const cost=residuals.reduce((sum,v)=>sum+v*v,0);
   return Number.isFinite(cost)?{inset,residuals,cost}:null;
  }
- let theta=flightSeed,current=evaluate(theta),damping=.001;
- for(let iteration=0;iteration<20&&current&&current.cost>1e-14;iteration++){
+ let theta=project(flightSeed),current=evaluate(theta),damping=.001;
+ for(let iteration=0;iteration<30&&current&&current.cost>1e-14;iteration++){
   const columns=theta.map((v,i)=>{
-   const perturbed=[...theta];perturbed[i]+=1e-5;
+   const perturbed=[...theta],eps=1e-5,pair=i^1,rowSum=v+theta[pair];
+   const stepDir=rowSum+eps<=.65?eps:v>=eps?-eps:-v;
+   perturbed[i]+=stepDir;
    const next=evaluate(perturbed);
-   return current.residuals.map((r,j)=>next?(next.residuals[j]-r)/1e-5:0);
+   return current.residuals.map((r,j)=>next&&stepDir?(next.residuals[j]-r)/stepDir:0);
   });
   const product=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
   const normal=columns.map((a,i)=>columns.map((b,j)=>product(a,b)+(i===j?damping*Math.max(1,product(a,a)):0)));
   const step=solve6(normal,columns.map(a=>-product(a,current.residuals)));
-  const candidate=step&&theta.map((v,i)=>v+step[i]),next=candidate&&evaluate(candidate);
-  if(next&&next.cost<current.cost){
-   theta=candidate;current=next;damping=Math.max(1e-9,damping/3);
-  }else damping*=5;
+  let accepted=false;
+  if(step)for(const alpha of [1,.5,.25,.1]){
+   const candidate=project(theta.map((v,i)=>v+alpha*step[i])),next=evaluate(candidate);
+   if(next&&next.cost<current.cost){theta=candidate;current=next;accepted=true;break}
+  }
+  if(accepted)damping=Math.max(1e-9,damping/3);else damping*=5;
  }
  const inset=current?.inset||m3mul(PRISM_DEFAULT_INSET,toGamut);
  flightCache={key,inset};
