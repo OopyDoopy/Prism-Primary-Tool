@@ -881,6 +881,7 @@ async function downloadDynamicHlsl(url,filename,button){
 }
 $('downloadRenoHlsl').onclick=()=>downloadDynamicHlsl('reference/prism.hlsl','prism.hlsl',$('downloadRenoHlsl'));
 $('downloadStandaloneHlsl').onclick=()=>downloadDynamicHlsl('reference/prism_standalone.hlsl','prism_standalone.hlsl',$('downloadStandaloneHlsl'));
+$('downloadSlang').onclick=()=>downloadDynamicHlsl('reference/prism.slang','prism.slang',$('downloadSlang'));
 function updateToneVisibility(){const tone=Number($('toneMapper').value);for(const el of document.querySelectorAll('.prismOnly'))el.hidden=tone!==0;$('prismCompressionControl').hidden=tone!==0||$('shoulderMode').value==='1';$('hableControls').hidden=tone!==1;$('acesRgcControl').hidden=tone!==3;$('psychoControls').hidden=tone!==5;const hdr=$('outputMode').value==='hdr';$('hdrPeakControl').hidden=!hdr||tone===3||tone===4;
  $('toneCurveHeading').textContent=tone===0?'Tonal grading + shoulder':'Tone mapping curve';
  $('toneCurveLegend').textContent=tone===0?'Exposure + grading + shoulder':'Exposure + tone mapping';
