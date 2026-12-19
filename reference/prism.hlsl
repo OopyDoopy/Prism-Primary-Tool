@@ -35,6 +35,26 @@
 // Primary authoring resolves the gamut hull, white point, primary controls,
 // matrices, and XYZ Y basis before shader execution. The primary authoring tool
 // resolves an inward inset and its inverse outset; the shader consumes the data.
+//
+// Recommended UI control layout:
+//
+// Color Grading section (in order):
+//   - Exposure
+//   - Highlight Intensity
+//   - Highlight Definition
+//   - Contrast
+//   - Shadow Softness
+//   - Shadow Brightness
+//   - Deep Shadow (map percentage input as:
+//       std::pow(std::clamp(value * 0.01f, 0.f, 1.f), 5.f);
+//     to preserve low-end precision)
+//   - Saturation
+//   - Highlight Saturation
+//
+// Tone Mapper section:
+//   - Input Gamut Conditioning (BT.709, Display P3, BT.2020; default: BT.709)
+//   - Output Gamut Target (BT.709, Display P3, BT.2020; default: BT.709 for SDR, Display P3 for HDR)
+//   - Attenuation
 
 namespace renodx {
 namespace tonemap {
